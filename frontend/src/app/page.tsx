@@ -1,0 +1,237 @@
+"use client";
+
+import { ArrowRight, Sparkles, Tag } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
+
+import { ProductCard } from "@/components/ProductCard";
+import { ProductGridSkeleton } from "@/components/ProductSkeleton";
+import { api } from "@/lib/api";
+import { pickLocalized, t } from "@/lib/i18n";
+import { PaginatedResponse, Product } from "@/lib/types";
+import { useAppStore } from "@/store/useAppStore";
+
+function HomeStorefrontContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const lang = useAppStore((s) => s.lang);
+  const categories = useAppStore((s) => s.categories);
+
+  const categoryIdParam = searchParams.get("category_id");
+  const searchParam = searchParams.get("search") || "";
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [sortBy, setSortBy] = useState<"newest" | "price_asc" | "price_desc" | "rating">("newest");
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const loadProducts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: Record<string, string | number | boolean> = {
+        sort_by: sortBy,
+        page,
+        page_size: 20,
+      };
+      if (categoryIdParam) params.category_id = Number(categoryIdParam);
+      if (searchParam) params.search = searchParam;
+      if (inStockOnly) params.in_stock = true;
+
+      const res = await api.get<PaginatedResponse<Product>>("/products", { params });
+      setProducts(res.data.items);
+      setTotalPages(res.data.pages);
+    } catch {
+      setProducts([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [categoryIdParam, searchParam, sortBy, inStockOnly, page]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [categoryIdParam, searchParam, sortBy, inStockOnly]);
+
+  useEffect(() => {
+    void loadProducts();
+  }, [loadProducts]);
+
+  const flatCategories = categories.flatMap((root) => [root, ...root.children]);
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-5">
+      {/* Hero Banner */}
+      {!searchParam && !categoryIdParam && (
+        <section className="relative mb-7 overflow-hidden rounded-3xl bg-gradient-to-r from-[#7000FF] via-[#8A2BE2] to-[#5B00D6] p-6 text-white shadow-lg sm:p-10">
+          <div className="relative z-10 max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              {t(lang, "heroBadge")}
+            </span>
+            <h1 className="mt-3 text-2xl font-extrabold leading-tight sm:text-4xl">
+              {t(lang, "heroTitle")}
+            </h1>
+            <p className="mt-2.5 text-sm text-white/85 sm:text-base">
+              {t(lang, "heroSubtitle")}
+            </p>
+            <a
+              href="#catalog-grid"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-brand shadow-md transition hover:bg-brand-soft"
+            >
+              <span>{t(lang, "heroCta")}</span>
+              <ArrowRight className="h-4 w-4" />
+            </a>
+          </div>
+          <div className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-16 right-24 h-48 w-48 rounded-full bg-amber-300/20 blur-2xl" />
+        </section>
+      )}
+
+      {/* Horizontal Category Pills */}
+      {flatCategories.length > 0 && (
+        <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-2">
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              !categoryIdParam
+                ? "bg-brand text-white shadow-sm"
+                : "border border-gray-200 bg-white text-[#1F2026] hover:border-brand/40"
+            }`}
+          >
+            {t(lang, "allCategories")}
+          </button>
+          {flatCategories.map((cat) => {
+            const active = Number(categoryIdParam) === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => router.push(`/?category_id=${cat.id}`)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                  active
+                    ? "bg-brand text-white shadow-sm"
+                    : "border border-gray-200 bg-white text-[#1F2026] hover:border-brand/40"
+                }`}
+              >
+                <Tag className="h-3.5 w-3.5 opacity-70" />
+                {pickLocalized(cat.name, lang)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Filter & Sort Toolbar */}
+      <div
+        id="catalog-grid"
+        className="mb-5 flex flex-wrap items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-extrabold text-[#1F2026] sm:text-xl">
+            {searchParam ? `"${searchParam}"` : t(lang, "popularProducts")}
+          </h2>
+          {(categoryIdParam || searchParam) && (
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              className="rounded-lg bg-gray-200/70 px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-300/70"
+            >
+              {t(lang, "resetFilters")}
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-[#1F2026]">
+            <input
+              type="checkbox"
+              checked={inStockOnly}
+              onChange={(e) => setInStockOnly(e.target.checked)}
+              className="accent-brand"
+            />
+            <span>{t(lang, "inStockOnly")}</span>
+          </label>
+
+          <select
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(
+                e.target.value as "newest" | "price_asc" | "price_desc" | "rating"
+              )
+            }
+            className="h-9 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-[#1F2026] outline-none focus:border-brand"
+          >
+            <option value="newest">{t(lang, "sortNewest")}</option>
+            <option value="price_asc">{t(lang, "sortPriceAsc")}</option>
+            <option value="price_desc">{t(lang, "sortPriceDesc")}</option>
+            <option value="rating">{t(lang, "sortRating")}</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Product Grid */}
+      {loading ? (
+        <ProductGridSkeleton count={10} />
+      ) : products.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-gray-300 bg-white p-12 text-center">
+          <p className="text-sm font-semibold text-[#7E818C]">
+            {t(lang, "noProductsFound")}
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="mt-4 rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
+          >
+            {t(lang, "resetFilters")}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="mt-8 flex justify-center gap-2">
+              {Array.from({ length: totalPages }).map((_, idx) => {
+                const p = idx + 1;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPage(p)}
+                    className={`h-9 w-9 rounded-xl text-xs font-bold transition ${
+                      page === p
+                        ? "bg-brand text-white"
+                        : "border border-gray-200 bg-white text-[#1F2026] hover:border-brand"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 py-8">
+          <ProductGridSkeleton count={10} />
+        </div>
+      }
+    >
+      <HomeStorefrontContent />
+    </Suspense>
+  );
+}
