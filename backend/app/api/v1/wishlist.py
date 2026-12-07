@@ -30,7 +30,12 @@ async def get_wishlist(
         .order_by(WishlistItem.created_at.desc())
     )
     rows = list((await db.execute(stmt)).scalars().all())
-    products = [r.product for r in rows]
+    active_rows = [
+        r
+        for r in rows
+        if r.product and r.product.is_active and r.product.seller and r.product.seller.is_active
+    ]
+    products = [r.product for r in active_rows]
     serialized = await serialize_products(db, products)
     product_map = {p.id: p for p in serialized}
 
@@ -41,7 +46,7 @@ async def get_wishlist(
             product=product_map[r.product_id],
             created_at=r.created_at,
         )
-        for r in rows
+        for r in active_rows
     ]
     return WishlistResponse(items=items, total=len(items))
 
@@ -53,8 +58,13 @@ async def toggle_wishlist(
     current_user: User = Depends(get_current_user),
 ) -> WishlistToggleResponse:
     """Toggle a product in the user's wishlist."""
-    product = await db.get(Product, product_id)
-    if product is None or not product.is_active:
+    stmt_prod = (
+        select(Product)
+        .where(Product.id == product_id)
+        .options(selectinload(Product.seller))
+    )
+    product = (await db.execute(stmt_prod)).scalar_one_or_none()
+    if product is None or not product.is_active or not product.seller.is_active:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
 
     stmt = select(WishlistItem).where(

@@ -58,6 +58,12 @@ export function SellerOrdersTab() {
             : "Order status updated.",
       });
       await loadOrders();
+    } catch (err: unknown) {
+      const maybeErr = err as { response?: { data?: { detail?: string } } };
+      addToast({
+        title: "Order Update Failed",
+        message: maybeErr.response?.data?.detail || "Could not update order status",
+      });
     } finally {
       setUpdatingId(null);
     }
@@ -68,10 +74,10 @@ export function SellerOrdersTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#1F2026]">
-            Incoming Orders
+            Kiruvchi buyurtmalar
           </h2>
           <p className="text-xs text-[#7E818C]">
-            Call the customer to confirm exact delivery address, then advance status.
+            Mijozga qo&apos;ng&apos;iroq qilib manzilni tasdiqlang, so&apos;ng buyurtma holatini yangilang.
           </p>
         </div>
 
@@ -99,7 +105,7 @@ export function SellerOrdersTab() {
       <div className="flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
         <BellRing className="h-4 w-4 shrink-0 text-amber-600" />
         <span>
-          <strong>Note:</strong> Clicking <strong>DELIVERED</strong> automatically sends a notification to the buyer (&quot;Your order has been delivered! Please rate your purchase&quot;) and unlocks verified product reviews.
+          <strong>Eslatma:</strong> <strong>DELIVERED</strong> bosilganda mijozga avtomatik bildirishnoma boradi va xaridor mahsulotga sharh/baho qoldira oladi.
         </span>
       </div>
 
@@ -111,7 +117,7 @@ export function SellerOrdersTab() {
         </div>
       ) : orders.length === 0 ? (
         <div className="rounded-2xl border border-gray-100 bg-white p-12 text-center text-sm text-gray-400">
-          No orders in this status.
+          Bu holatda hozircha buyurtmalar yo&apos;q.
         </div>
       ) : (
         <div className="space-y-3">
@@ -175,7 +181,7 @@ export function SellerOrdersTab() {
                         }`}
                       >
                         <Truck className="h-3.5 w-3.5" />
-                        <span>Mark {nextStatus}</span>
+                        <span>{ORDER_STATUS_LABELS[lang][nextStatus]}</span>
                       </button>
                     )}
 
@@ -186,7 +192,7 @@ export function SellerOrdersTab() {
                         onClick={() => void handleStatusUpdate(order.id, "CANCELLED")}
                         className="rounded-xl border border-red-200 px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
                       >
-                        Cancel
+                        Bekor qilish
                       </button>
                     )}
                   </div>

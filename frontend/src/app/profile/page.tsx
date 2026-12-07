@@ -1,9 +1,10 @@
 "use client";
 
-import { LogOut, PackageCheck, Star, User as UserIcon } from "lucide-react";
+import { LogOut, PackageCheck, Settings, Star, User as UserIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { AccountProfileCard } from "@/components/AccountProfileCard";
 import { ReviewModal } from "@/components/ReviewModal";
 import { api } from "@/lib/api";
 import { formatPrice, ORDER_STATUS_LABELS, pickLocalized, t } from "@/lib/i18n";
@@ -27,6 +28,7 @@ export default function ProfilePage() {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showAccountSettings, setShowAccountSettings] = useState(false);
   const [eligibilityMap, setEligibilityMap] = useState<Record<number, ReviewEligibility>>({});
   const [reviewTarget, setReviewTarget] = useState<{
     productId: number;
@@ -75,8 +77,12 @@ export default function ProfilePage() {
   }, [loadOrders]);
 
   const handleCancelOrder = async (orderId: number) => {
-    await api.patch(`/orders/${orderId}/status`, { status: "CANCELLED" });
-    await loadOrders();
+    try {
+      await api.patch(`/orders/${orderId}/status`, { status: "CANCELLED" });
+      await loadOrders();
+    } catch {
+      // ignore or handled globally
+    }
   };
 
   if (!user) {
@@ -115,7 +121,15 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowAccountSettings((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-4 py-2 text-xs font-bold text-[#1F2026] transition hover:border-brand hover:text-brand"
+          >
+            <Settings className="h-4 w-4" />
+            <span>{showAccountSettings ? "Yopish" : "Ism / Parol"}</span>
+          </button>
           {(user.role === "SUPERADMIN" || user.role === "SELLER") && (
             <Link
               href="/dashboard"
@@ -134,6 +148,12 @@ export default function ProfilePage() {
           </button>
         </div>
       </div>
+
+      {showAccountSettings && (
+        <div className="mt-6">
+          <AccountProfileCard />
+        </div>
+      )}
 
       {/* My Orders */}
       <h2 className="mt-8 text-xl font-extrabold text-[#1F2026]">

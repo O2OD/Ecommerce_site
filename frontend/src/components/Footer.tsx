@@ -11,6 +11,11 @@ export function Footer() {
   const categories = useAppStore((s) => s.categories);
   const siteSettings = useAppStore((s) => s.siteSettings);
 
+  const brandName =
+    siteSettings?.extra_links?.brand_name?.trim() || t(lang, "brandName");
+  const heroSubtitle =
+    siteSettings?.extra_links?.hero_subtitle?.trim() || t(lang, "heroSubtitle");
+
   return (
     <footer className="mt-16 border-t border-gray-200 bg-white pb-20 md:pb-8">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-10 sm:grid-cols-2 md:grid-cols-4">
@@ -18,14 +23,14 @@ export function Footer() {
         <div>
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-lg font-black text-white">
-              Q
+              {brandName[0]?.toUpperCase() || "M"}
             </div>
             <span className="text-xl font-extrabold text-[#1F2026]">
-              {t(lang, "brandName")}
+              {brandName}
             </span>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-[#7E818C]">
-            {t(lang, "heroSubtitle")}
+            {heroSubtitle}
           </p>
         </div>
 
@@ -126,7 +131,7 @@ export function Footer() {
       </div>
 
       <div className="border-t border-gray-100 py-4 text-center text-xs text-[#7E818C]">
-        © {new Date().getFullYear()} {t(lang, "brandName")}. {t(lang, "footerRights")}
+        © {new Date().getFullYear()} {brandName}. {t(lang, "footerRights")}
       </div>
     </footer>
   );

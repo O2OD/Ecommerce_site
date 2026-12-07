@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  Camera,
+  ChevronDown,
   Edit3,
   ImagePlus,
   Plus,
@@ -27,6 +29,7 @@ interface AttrRow {
 }
 
 export function SellerProductsTab() {
+  const user = useAppStore((s) => s.user);
   const lang = useAppStore((s) => s.lang);
   const addToast = useAppStore((s) => s.addToast);
 
@@ -49,10 +52,11 @@ export function SellerProductsTab() {
   const [stock, setStock] = useState("10");
   const [isActive, setIsActive] = useState(true);
   const [images, setImages] = useState<string[]>([]);
-  const [attrs, setAttrs] = useState<AttrRow[]>([{ key: "weight", value: "500g" }]);
+  const [attrs, setAttrs] = useState<AttrRow[]>([{ key: "", value: "" }]);
 
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showTranslations, setShowTranslations] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
@@ -89,7 +93,8 @@ export function SellerProductsTab() {
     setStock("20");
     setIsActive(true);
     setImages([]);
-    setAttrs([{ key: "weight", value: "500g" }]);
+    setAttrs([{ key: "", value: "" }]);
+    setShowTranslations(false);
     setError(null);
     setModalOpen(true);
   };
@@ -113,6 +118,12 @@ export function SellerProductsTab() {
       value: String(val),
     }));
     setAttrs(attrEntries.length > 0 ? attrEntries : [{ key: "", value: "" }]);
+    setShowTranslations(
+      p.title.ru !== p.title.uz ||
+        p.title.en !== p.title.uz ||
+        p.description.ru !== p.description.uz ||
+        p.description.en !== p.description.uz
+    );
     setError(null);
     setModalOpen(true);
   };
@@ -126,13 +137,12 @@ export function SellerProductsTab() {
       Array.from(files).forEach((f) => formData.append("files", f));
       const res = await api.post<{ urls: string[] }>(
         "/products/upload-images",
-        formData,
-        { headers: { "Content-Type": "multipart/form-data" } }
+        formData
       );
       setImages((prev) => [...prev, ...res.data.urls]);
       addToast({
-        title: "Images Uploaded",
-        message: `${res.data.urls.length} image(s) converted to WebP.`,
+        title: "Rasmlar yuklandi",
+        message: `${res.data.urls.length} ta rasm WebP formatda saqlandi.`,
       });
     } catch (err: unknown) {
       const maybeErr = err as { response?: { data?: { detail?: string } } };
@@ -145,14 +155,39 @@ export function SellerProductsTab() {
   const handleDelete = async (p: Product) => {
     const label = pickLocalized(p.title, lang);
     if (!window.confirm(`Delete "${label}"?`)) return;
-    await api.delete(`/products/${p.id}`);
-    addToast({ title: "Product Deleted", message: label });
-    await loadData();
+    try {
+      await api.delete(`/products/${p.id}`);
+      addToast({ title: "Product Deleted", message: label });
+      await loadData();
+    } catch (err: unknown) {
+      const maybeErr = err as { response?: { data?: { detail?: string } } };
+      addToast({
+        title: "Cannot Delete Product",
+        message: maybeErr.response?.data?.detail || "Failed to delete product",
+      });
+    }
+  };
+
+  const handleToggleActive = async (p: Product) => {
+    try {
+      await api.patch(`/products/${p.id}`, { is_active: !p.is_active });
+      addToast({
+        title: p.is_active ? "Product Deactivated" : "Product Activated",
+        message: pickLocalized(p.title, lang),
+      });
+      await loadData();
+    } catch {
+      addToast({ title: "Error", message: "Could not update product status" });
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!categoryId) {
+      setError("Avval kategoriya tanlang yoki Kategoriyalar bo'limidan yangisini yarating");
+      return;
+    }
     setSaving(true);
     try {
       const attributesObj: Record<string, string> = {};
@@ -162,10 +197,21 @@ export function SellerProductsTab() {
         if (k && v) attributesObj[k] = v;
       }
 
+      const safeTitleUz = titleUz.trim();
+      const safeDescUz = descUz.trim() || safeTitleUz;
+
       const payload = {
         category_id: Number(categoryId),
-        title: { uz: titleUz.trim(), ru: titleRu.trim(), en: titleEn.trim() },
-        description: { uz: descUz.trim(), ru: descRu.trim(), en: descEn.trim() },
+        title: {
+          uz: safeTitleUz,
+          ru: titleRu.trim() || safeTitleUz,
+          en: titleEn.trim() || safeTitleUz,
+        },
+        description: {
+          uz: safeDescUz,
+          ru: descRu.trim() || safeDescUz,
+          en: descEn.trim() || safeDescUz,
+        },
         price: Number(price),
         old_price: oldPrice.trim() ? Number(oldPrice) : null,
         stock: Number(stock) || 0,
@@ -196,9 +242,9 @@ export function SellerProductsTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-[#1F2026]">My Products</h2>
+          <h2 className="text-lg font-extrabold text-[#1F2026]">Mahsulotlarim</h2>
           <p className="text-xs text-[#7E818C]">
-            Upload photos (auto-converted to WebP), set multilingual titles, pricing, and attributes.
+            Kameradan rasmga oling yoki galereyadan yuklang, narx va sonini boshqaring.
           </p>
         </div>
 
@@ -208,7 +254,7 @@ export function SellerProductsTab() {
           className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-hover"
         >
           <Plus className="h-4 w-4" />
-          <span>Add Product</span>
+          <span>Mahsulot qo&apos;shish</span>
         </button>
       </div>
 
@@ -252,6 +298,11 @@ export function SellerProductsTab() {
                             <p className="max-w-[240px] truncate font-bold text-[#1F2026]">
                               {title}
                             </p>
+                            {user?.role === "SUPERADMIN" && p.seller && (
+                              <p className="text-[11px] font-semibold text-brand">
+                                {p.seller.shop_name || p.seller.full_name}
+                              </p>
+                            )}
                             <div className="mt-0.5 flex items-center gap-1 text-[11px] text-[#7E818C]">
                               <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                               <span>
@@ -277,15 +328,17 @@ export function SellerProductsTab() {
                         <p>Sold: {p.sold_count}</p>
                       </td>
                       <td className="px-4 py-3">
-                        <span
-                          className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleActive(p)}
+                          className={`rounded-lg px-2 py-0.5 text-[11px] font-bold transition ${
                             p.is_active
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-red-50 text-red-600"
+                              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              : "bg-red-50 text-red-600 hover:bg-red-100"
                           }`}
                         >
                           {p.is_active ? "Active" : "Draft"}
-                        </span>
+                        </button>
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
@@ -328,7 +381,7 @@ export function SellerProductsTab() {
             </button>
 
             <h3 className="text-lg font-extrabold text-[#1F2026]">
-              {editing ? "Edit Product" : "Add New Product"}
+              {editing ? "Mahsulotni tahrirlash" : "Yangi mahsulot qo'shish"}
             </h3>
 
             {error && (
@@ -338,10 +391,10 @@ export function SellerProductsTab() {
             )}
 
             <form onSubmit={handleSave} className="mt-4 space-y-4">
-              {/* Images Upload */}
+              {/* Images Upload + Camera Capture */}
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-gray-700">
-                  Product Images (Auto-converted to WebP)
+                  Mahsulot rasmlari (avtomatik WebP ga siqiladi)
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
                   {images.map((url, idx) => (
@@ -366,17 +419,38 @@ export function SellerProductsTab() {
                     </div>
                   ))}
 
-                  <label className="flex h-20 w-24 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-brand/40 bg-brand-soft/40 text-brand transition hover:bg-brand-soft">
+                  <label className="flex h-20 w-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-emerald-400 bg-emerald-50/70 px-2 text-center text-emerald-700 transition hover:bg-emerald-50">
+                    <Camera className="h-5 w-5" />
+                    <span className="mt-1 text-[10px] font-bold leading-tight">
+                      {uploading ? "Yuklanmoqda..." : "Rasmga olish"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      disabled={uploading}
+                      onChange={(e) => {
+                        void handleImageUpload(e.target.files);
+                        e.target.value = "";
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <label className="flex h-20 w-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-brand/40 bg-brand-soft/40 px-2 text-center text-brand transition hover:bg-brand-soft">
                     <ImagePlus className="h-5 w-5" />
-                    <span className="mt-1 text-[10px] font-bold">
-                      {uploading ? "Converting..." : "Upload"}
+                    <span className="mt-1 text-[10px] font-bold leading-tight">
+                      {uploading ? "Yuklanmoqda..." : "Galereyadan"}
                     </span>
                     <input
                       type="file"
                       multiple
                       accept="image/*"
                       disabled={uploading}
-                      onChange={(e) => void handleImageUpload(e.target.files)}
+                      onChange={(e) => {
+                        void handleImageUpload(e.target.files);
+                        e.target.value = "";
+                      }}
                       className="hidden"
                     />
                   </label>
@@ -386,7 +460,7 @@ export function SellerProductsTab() {
               {/* Category */}
               <div>
                 <label className="mb-1 block text-xs font-bold text-gray-700">
-                  Category
+                  Kategoriya
                 </label>
                 <select
                   required
@@ -396,72 +470,86 @@ export function SellerProductsTab() {
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name.uz} / {c.name.en}
+                      {c.name.uz}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Multilingual Titles */}
-              <div className="space-y-2 rounded-2xl bg-surface-subtle p-3.5">
-                <p className="text-[11px] font-bold uppercase text-[#7E818C]">
-                  Product Title (UZ / RU / EN)
-                </p>
-                <input
-                  type="text"
-                  required
-                  placeholder="Nomi (UZ)"
-                  value={titleUz}
-                  onChange={(e) => setTitleUz(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs outline-none focus:border-brand"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="Название (RU)"
-                  value={titleRu}
-                  onChange={(e) => setTitleRu(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs outline-none focus:border-brand"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="Title (EN)"
-                  value={titleEn}
-                  onChange={(e) => setTitleEn(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs outline-none focus:border-brand"
-                />
-              </div>
+              {/* Primary Uzbek Title & Description */}
+              <div className="space-y-3 rounded-2xl bg-surface-subtle p-3.5">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-gray-700">
+                    Mahsulot nomi *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Masalan: Klassik sho'r Samarqand qurti (500g)"
+                    value={titleUz}
+                    onChange={(e) => setTitleUz(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-brand"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-gray-700">
+                    Tavsifi *
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    placeholder="Mahsulot haqida qisqacha ma'lumot yozing..."
+                    value={descUz}
+                    onChange={(e) => setDescUz(e.target.value)}
+                    className="w-full rounded-xl border border-gray-200 bg-white p-3 text-sm outline-none focus:border-brand"
+                  />
+                </div>
 
-              {/* Multilingual Descriptions */}
-              <div className="space-y-2 rounded-2xl bg-surface-subtle p-3.5">
-                <p className="text-[11px] font-bold uppercase text-[#7E818C]">
-                  Product Description (UZ / RU / EN)
-                </p>
-                <textarea
-                  rows={2}
-                  required
-                  placeholder="Tavsif (UZ)"
-                  value={descUz}
-                  onChange={(e) => setDescUz(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 bg-white p-2.5 text-xs outline-none focus:border-brand"
-                />
-                <textarea
-                  rows={2}
-                  required
-                  placeholder="Описание (RU)"
-                  value={descRu}
-                  onChange={(e) => setDescRu(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 bg-white p-2.5 text-xs outline-none focus:border-brand"
-                />
-                <textarea
-                  rows={2}
-                  required
-                  placeholder="Description (EN)"
-                  value={descEn}
-                  onChange={(e) => setDescEn(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 bg-white p-2.5 text-xs outline-none focus:border-brand"
-                />
+                <button
+                  type="button"
+                  onClick={() => setShowTranslations((v) => !v)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                >
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition ${
+                      showTranslations ? "rotate-180" : ""
+                    }`}
+                  />
+                  <span>Ruscha / Inglizcha tarjimalarni kiritish (ixtiyoriy)</span>
+                </button>
+
+                {showTranslations && (
+                  <div className="space-y-2 border-t border-gray-200/70 pt-2.5">
+                    <input
+                      type="text"
+                      placeholder="Название (RU) — bo'sh qolsa avtomatik to'ldiriladi"
+                      value={titleRu}
+                      onChange={(e) => setTitleRu(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs outline-none focus:border-brand"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Title (EN) — optional"
+                      value={titleEn}
+                      onChange={(e) => setTitleEn(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs outline-none focus:border-brand"
+                    />
+                    <textarea
+                      rows={2}
+                      placeholder="Описание (RU)"
+                      value={descRu}
+                      onChange={(e) => setDescRu(e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 bg-white p-2.5 text-xs outline-none focus:border-brand"
+                    />
+                    <textarea
+                      rows={2}
+                      placeholder="Description (EN)"
+                      value={descEn}
+                      onChange={(e) => setDescEn(e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 bg-white p-2.5 text-xs outline-none focus:border-brand"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Pricing & Stock */}
@@ -512,7 +600,7 @@ export function SellerProductsTab() {
               <div className="space-y-2 rounded-2xl border border-gray-200 p-3.5">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold text-gray-700">
-                    Flexible Attributes (weight, flavor, color, etc.)
+                    Flexible Attributes (size, color, weight, warranty, etc.)
                   </p>
                   <button
                     type="button"
@@ -528,7 +616,7 @@ export function SellerProductsTab() {
                   <div key={idx} className="flex items-center gap-2">
                     <input
                       type="text"
-                      placeholder="Key (e.g. weight)"
+                      placeholder="Key (e.g. color)"
                       value={row.key}
                       onChange={(e) =>
                         setAttrs((prev) =>
@@ -541,7 +629,7 @@ export function SellerProductsTab() {
                     />
                     <input
                       type="text"
-                      placeholder="Value (e.g. 500g)"
+                      placeholder="Value (e.g. Black)"
                       value={row.value}
                       onChange={(e) =>
                         setAttrs((prev) =>
@@ -572,7 +660,7 @@ export function SellerProductsTab() {
                   onChange={(e) => setIsActive(e.target.checked)}
                   className="accent-brand"
                 />
-                <span>Published & visible to customers</span>
+                <span>Sotuvda faol (xaridorlarga ko&apos;rinsin)</span>
               </label>
 
               <button
@@ -580,7 +668,11 @@ export function SellerProductsTab() {
                 disabled={saving || uploading}
                 className="h-11 w-full rounded-xl bg-brand text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-60"
               >
-                {saving ? "Saving..." : editing ? "Save Product" : "Create Product"}
+                {saving
+                  ? "Saqlanmoqda..."
+                  : editing
+                  ? "O'zgarishlarni saqlash"
+                  : "Mahsulotni saqlash"}
               </button>
             </form>
           </div>

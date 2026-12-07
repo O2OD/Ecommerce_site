@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user, require_seller, require_superadmin
+from app.core.dependencies import get_current_user, require_seller_or_superadmin, require_superadmin
 from app.models.order import Order, OrderStatus
 from app.models.user import User, UserRole
 from app.schemas.order import OrderCheckoutRequest, OrderOut, OrderStatusUpdate
@@ -53,12 +53,11 @@ async def list_my_orders(
 async def list_seller_orders(
     status_filter: Optional[OrderStatus] = Query(default=None, alias="status"),
     db: AsyncSession = Depends(get_db),
-    seller: User = Depends(require_seller),
+    seller: User = Depends(require_seller_or_superadmin),
 ) -> List[OrderOut]:
-    """List orders belonging to the authenticated Seller."""
+    """List orders belonging to the authenticated Seller (or SuperAdmin's own/all orders)."""
     stmt = (
         select(Order)
-        .where(Order.seller_id == seller.id)
         .options(
             selectinload(Order.items),
             selectinload(Order.customer),
@@ -66,6 +65,8 @@ async def list_seller_orders(
         )
         .order_by(Order.created_at.desc())
     )
+    if seller.role != UserRole.SUPERADMIN:
+        stmt = stmt.where(Order.seller_id == seller.id)
     if status_filter is not None:
         stmt = stmt.where(Order.status == status_filter)
     orders = (await db.execute(stmt)).scalars().all()

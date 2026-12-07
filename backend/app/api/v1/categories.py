@@ -2,11 +2,13 @@ from typing import Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.dependencies import require_superadmin
+from app.core.dependencies import require_seller_or_superadmin, require_superadmin
 from app.models.category import Category
+from app.models.product import Product
 from app.models.user import User
 from app.schemas.category import CategoryCreate, CategoryOut, CategoryTreeOut, CategoryUpdate
 from app.schemas.common import MessageResponse
@@ -68,9 +70,9 @@ async def get_categories_flat(
 async def create_category(
     payload: CategoryCreate,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(require_superadmin),
+    _: User = Depends(require_seller_or_superadmin),
 ) -> CategoryOut:
-    """SuperAdmin creates a root category or sub-category."""
+    """Seller or SuperAdmin creates a root category or sub-category."""
     slug_exists = await db.scalar(select(Category.id).where(Category.slug == payload.slug))
     if slug_exists is not None:
         raise HTTPException(
@@ -148,10 +150,39 @@ async def delete_category(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(require_superadmin),
 ) -> MessageResponse:
-    """SuperAdmin deletes a category."""
+    """SuperAdmin deletes a category if no products reference it."""
     category = await db.get(Category, category_id)
     if category is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
-    await db.delete(category)
-    await db.commit()
+
+    all_cats = (await db.execute(select(Category.id, Category.parent_id))).all()
+    children_map: Dict[int | None, List[int]] = {}
+    for cid, pid in all_cats:
+        children_map.setdefault(pid, []).append(cid)
+
+    tree_ids: List[int] = []
+    stack = [category_id]
+    while stack:
+        current = stack.pop()
+        tree_ids.append(current)
+        stack.extend(children_map.get(current, []))
+
+    in_use = await db.scalar(
+        select(Product.id).where(Product.category_id.in_(tree_ids)).limit(1)
+    )
+    if in_use is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete category because it or its sub-categories contain products",
+        )
+
+    try:
+        await db.delete(category)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete category because it is still referenced",
+        ) from exc
     return MessageResponse(detail="Category deleted")

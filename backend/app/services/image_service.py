@@ -9,7 +9,14 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.core.config import settings
 
-ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp"}
+ALLOWED_IMAGE_TYPES = {
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "image/bmp",
+}
 
 
 def _process_and_save_webp(raw_bytes: bytes, target_dir: Path) -> str:

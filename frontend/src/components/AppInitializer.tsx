@@ -18,6 +18,14 @@ export function AppInitializer() {
   const fetchPublicData = useAppStore((s) => s.fetchPublicData);
   const fetchUserData = useAppStore((s) => s.fetchUserData);
   const pushLiveNotification = useAppStore((s) => s.pushLiveNotification);
+  const siteSettings = useAppStore((s) => s.siteSettings);
+
+  useEffect(() => {
+    const customBrand = siteSettings?.extra_links?.brand_name?.trim();
+    if (customBrand) {
+      document.title = `${customBrand} — Marketplace`;
+    }
+  }, [siteSettings]);
 
   useEffect(() => {
     void fetchPublicData();

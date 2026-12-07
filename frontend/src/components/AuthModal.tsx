@@ -1,6 +1,7 @@
 "use client";
 
 import { Lock, Phone, User as UserIcon, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { api } from "@/lib/api";
@@ -9,6 +10,7 @@ import { TokenResponse } from "@/lib/types";
 import { useAppStore } from "@/store/useAppStore";
 
 export function AuthModal() {
+  const router = useRouter();
   const open = useAppStore((s) => s.authModalOpen);
   const setOpen = useAppStore((s) => s.setAuthModalOpen);
   const setAuthSession = useAppStore((s) => s.setAuthSession);
@@ -36,13 +38,27 @@ export function AuthModal() {
       const res = await api.post<TokenResponse>(endpoint, payload);
       setAuthSession(res.data);
       setPassword("");
+      if (
+        res.data.user.role === "SELLER" ||
+        res.data.user.role === "SUPERADMIN"
+      ) {
+        router.push("/dashboard");
+      }
     } catch (err: unknown) {
-      const maybeErr = err as { response?: { data?: { detail?: string | Array<{ msg: string }> } } };
-      const detail = maybeErr.response?.data?.detail;
-      if (Array.isArray(detail)) {
-        setError(detail[0]?.msg || "Validation error");
+      const maybeErr = err as {
+        response?: { data?: { detail?: string | Array<{ msg: string }> } };
+      };
+      if (!maybeErr.response) {
+        setError(
+          "Server bilan bog'lanib bo'lmadi. Backend (port 8000) ishlayotganini tekshiring."
+        );
       } else {
-        setError(detail || "Authentication failed");
+        const detail = maybeErr.response?.data?.detail;
+        if (Array.isArray(detail)) {
+          setError(detail[0]?.msg || "Validation error");
+        } else {
+          setError(detail || "Authentication failed");
+        }
       }
     } finally {
       setLoading(false);
@@ -67,7 +83,9 @@ export function AuthModal() {
           <h2 className="mt-3 text-xl font-bold text-[#1F2026]">
             {mode === "login" ? t(lang, "loginTitle") : t(lang, "registerTitle")}
           </h2>
-          <p className="mt-1 text-xs text-[#7E818C]">+998 XX XXX XX XX</p>
+          <p className="mt-1 text-xs text-[#7E818C]">
+            {mode === "login" ? t(lang, "sellerLoginHint") : "+998 XX XXX XX XX"}
+          </p>
         </div>
 
         {error && (
@@ -89,7 +107,7 @@ export function AuthModal() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Alisher Valiyev"
+                  placeholder="Ismingiz"
                   className="h-11 w-full rounded-xl border border-gray-200 pl-10 pr-4 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15"
                 />
               </div>
@@ -107,7 +125,7 @@ export function AuthModal() {
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="+998903334455"
+                placeholder="+998XXXXXXXXX"
                 className="h-11 w-full rounded-xl border border-gray-200 pl-10 pr-4 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15"
               />
             </div>

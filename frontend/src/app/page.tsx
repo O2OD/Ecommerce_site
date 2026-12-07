@@ -16,9 +16,19 @@ function HomeStorefrontContent() {
   const searchParams = useSearchParams();
   const lang = useAppStore((s) => s.lang);
   const categories = useAppStore((s) => s.categories);
+  const siteSettings = useAppStore((s) => s.siteSettings);
+  const searchQuery = useAppStore((s) => s.searchQuery);
+  const setSearchQuery = useAppStore((s) => s.setSearchQuery);
 
   const categoryIdParam = searchParams.get("category_id");
-  const searchParam = searchParams.get("search") || "";
+  const urlSearchParam = searchParams.get("search") || "";
+  const effectiveSearch = searchQuery || urlSearchParam;
+
+  useEffect(() => {
+    if (urlSearchParam && urlSearchParam !== searchQuery) {
+      setSearchQuery(urlSearchParam);
+    }
+  }, [urlSearchParam, searchQuery, setSearchQuery]);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +46,7 @@ function HomeStorefrontContent() {
         page_size: 20,
       };
       if (categoryIdParam) params.category_id = Number(categoryIdParam);
-      if (searchParam) params.search = searchParam;
+      if (effectiveSearch) params.search = effectiveSearch;
       if (inStockOnly) params.in_stock = true;
 
       const res = await api.get<PaginatedResponse<Product>>("/products", { params });
@@ -47,11 +57,11 @@ function HomeStorefrontContent() {
     } finally {
       setLoading(false);
     }
-  }, [categoryIdParam, searchParam, sortBy, inStockOnly, page]);
+  }, [categoryIdParam, effectiveSearch, sortBy, inStockOnly, page]);
 
   useEffect(() => {
     setPage(1);
-  }, [categoryIdParam, searchParam, sortBy, inStockOnly]);
+  }, [categoryIdParam, effectiveSearch, sortBy, inStockOnly]);
 
   useEffect(() => {
     void loadProducts();
@@ -62,18 +72,18 @@ function HomeStorefrontContent() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-5">
       {/* Hero Banner */}
-      {!searchParam && !categoryIdParam && (
+      {!effectiveSearch && !categoryIdParam && (
         <section className="relative mb-7 overflow-hidden rounded-3xl bg-gradient-to-r from-[#7000FF] via-[#8A2BE2] to-[#5B00D6] p-6 text-white shadow-lg sm:p-10">
           <div className="relative z-10 max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              {t(lang, "heroBadge")}
+              {siteSettings?.extra_links?.hero_badge?.trim() || t(lang, "heroBadge")}
             </span>
             <h1 className="mt-3 text-2xl font-extrabold leading-tight sm:text-4xl">
-              {t(lang, "heroTitle")}
+              {siteSettings?.extra_links?.hero_title?.trim() || t(lang, "heroTitle")}
             </h1>
             <p className="mt-2.5 text-sm text-white/85 sm:text-base">
-              {t(lang, "heroSubtitle")}
+              {siteSettings?.extra_links?.hero_subtitle?.trim() || t(lang, "heroSubtitle")}
             </p>
             <a
               href="#catalog-grid"
@@ -130,12 +140,15 @@ function HomeStorefrontContent() {
       >
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-extrabold text-[#1F2026] sm:text-xl">
-            {searchParam ? `"${searchParam}"` : t(lang, "popularProducts")}
+            {effectiveSearch ? `"${effectiveSearch}"` : t(lang, "popularProducts")}
           </h2>
-          {(categoryIdParam || searchParam) && (
+          {(categoryIdParam || effectiveSearch) && (
             <button
               type="button"
-              onClick={() => router.push("/")}
+              onClick={() => {
+                setSearchQuery("");
+                router.push("/");
+              }}
               className="rounded-lg bg-gray-200/70 px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-300/70"
             >
               {t(lang, "resetFilters")}
@@ -181,7 +194,10 @@ function HomeStorefrontContent() {
           </p>
           <button
             type="button"
-            onClick={() => router.push("/")}
+            onClick={() => {
+              setSearchQuery("");
+              router.push("/");
+            }}
             className="mt-4 rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
           >
             {t(lang, "resetFilters")}

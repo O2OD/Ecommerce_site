@@ -16,16 +16,19 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { pickLocalized, t } from "@/lib/i18n";
-import { Lang } from "@/lib/types";
-import { UZBEKISTAN_CITIES } from "@/lib/uzbekistan";
+import { ProductImage } from "@/components/ProductImage";
+import { api } from "@/lib/api";
+import { formatPrice, pickLocalized, t } from "@/lib/i18n";
+import { Lang, PaginatedResponse, Product } from "@/lib/types";
+import { getActiveRegions } from "@/lib/uzbekistan";
 import { useAppStore } from "@/store/useAppStore";
 
 export function Header() {
   const router = useRouter();
+  const pathname = usePathname();
   const lang = useAppStore((s) => s.lang);
   const setLang = useAppStore((s) => s.setLang);
   const city = useAppStore((s) => s.city);
@@ -39,16 +42,30 @@ export function Header() {
   const markNotificationRead = useAppStore((s) => s.markNotificationRead);
   const markAllNotificationsRead = useAppStore((s) => s.markAllNotificationsRead);
   const setAuthModalOpen = useAppStore((s) => s.setAuthModalOpen);
+  const setChatOpen = useAppStore((s) => s.setChatOpen);
+  const setActiveChatRoomId = useAppStore((s) => s.setActiveChatRoomId);
+  const searchQuery = useAppStore((s) => s.searchQuery);
+  const setSearchQuery = useAppStore((s) => s.setSearchQuery);
 
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [hoveredCatId, setHoveredCatId] = useState<number | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [searchResults, setSearchResults] = useState<Product[]>([]);
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
 
   const catalogRef = useRef<HTMLDivElement | null>(null);
   const notifRef = useRef<HTMLDivElement | null>(null);
   const cityRef = useRef<HTMLDivElement | null>(null);
+  const searchRef = useRef<HTMLDivElement | null>(null);
+
+  const activeRegions = getActiveRegions(
+    siteSettings?.extra_links?.active_regions
+  );
+  const brandName =
+    siteSettings?.extra_links?.brand_name?.trim() || t(lang, "brandName");
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
   const cartCount = cart?.total_items ?? 0;
@@ -71,10 +88,45 @@ export function Header() {
       if (cityRef.current && !cityRef.current.contains(target)) {
         setCityOpen(false);
       }
+      if (searchRef.current && !searchRef.current.contains(target)) {
+        setSearchDropdownOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  const prevSearchQueryRef = useRef(searchQuery);
+  useEffect(() => {
+    if (prevSearchQueryRef.current !== searchQuery && searchQuery === "") {
+      setSearchTerm("");
+    }
+    prevSearchQueryRef.current = searchQuery;
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const q = searchTerm.trim();
+    const timer = setTimeout(() => {
+      if (pathname === "/") {
+        setSearchQuery(q);
+      }
+      if (!q) {
+        setSearchResults([]);
+        setSearching(false);
+        return;
+      }
+      setSearching(true);
+      void api
+        .get<PaginatedResponse<Product>>("/products", {
+          params: { search: q, page: 1, page_size: 6 },
+        })
+        .then((res) => setSearchResults(res.data.items))
+        .catch(() => setSearchResults([]))
+        .finally(() => setSearching(false));
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [searchTerm, pathname, setSearchQuery]);
 
   const activeParentCategory =
     categories.find((c) => c.id === hoveredCatId) || categories[0];
@@ -82,7 +134,11 @@ export function Header() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchTerm.trim();
-    router.push(q ? `/?search=${encodeURIComponent(q)}` : "/");
+    setSearchDropdownOpen(false);
+    setSearchQuery(q);
+    if (pathname !== "/") {
+      router.push(q ? `/?search=${encodeURIComponent(q)}` : "/");
+    }
   };
 
   return (
@@ -106,8 +162,8 @@ export function Header() {
             </button>
 
             {cityOpen && (
-              <div className="absolute left-0 top-7 z-50 w-48 rounded-2xl border border-gray-100 bg-white p-1.5 shadow-xl">
-                {UZBEKISTAN_CITIES.map((c) => (
+              <div className="absolute left-0 top-7 z-50 max-h-80 w-52 overflow-y-auto rounded-2xl border border-gray-100 bg-white p-1.5 shadow-xl">
+                {activeRegions.map((c) => (
                   <button
                     key={c.name}
                     type="button"
@@ -195,12 +251,20 @@ export function Header() {
       {/* Main Header Bar */}
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 md:gap-4">
         {/* Brand Logo */}
-        <Link href="/" className="flex shrink-0 items-center gap-2">
+        <Link
+          href="/"
+          onClick={() => {
+            setSearchTerm("");
+            setSearchQuery("");
+            setSearchDropdownOpen(false);
+          }}
+          className="flex shrink-0 items-center gap-2"
+        >
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-lg font-black text-white shadow-sm">
-            Q
+            {brandName[0]?.toUpperCase() || "M"}
           </div>
           <span className="hidden text-xl font-extrabold tracking-tight text-[#1F2026] sm:inline">
-            {t(lang, "brandName")}
+            {brandName}
           </span>
         </Link>
 
@@ -298,23 +362,90 @@ export function Header() {
           )}
         </div>
 
-        {/* Smart Search Bar */}
-        <form onSubmit={handleSearch} className="relative flex-1">
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={t(lang, "searchPlaceholder")}
-            className="h-10 w-full rounded-xl border border-gray-200 bg-surface-subtle pl-4 pr-11 text-sm text-[#1F2026] outline-none transition focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/15"
-          />
-          <button
-            type="submit"
-            aria-label="Search"
-            className="absolute right-1 top-1 flex h-8 w-9 items-center justify-center rounded-lg bg-brand-soft text-brand transition hover:bg-brand hover:text-white"
-          >
-            <Search className="h-4 w-4" />
-          </button>
-        </form>
+        {/* Smart Live Search Bar */}
+        <div ref={searchRef} className="relative min-w-0 flex-1">
+          <form onSubmit={handleSearch} className="relative">
+            <input
+              type="text"
+              value={searchTerm}
+              onFocus={() => {
+                if (searchTerm.trim()) setSearchDropdownOpen(true);
+              }}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSearchTerm(val);
+                setSearchDropdownOpen(Boolean(val.trim()));
+              }}
+              placeholder={t(lang, "searchPlaceholder")}
+              className="h-10 w-full rounded-xl border border-gray-200 bg-surface-subtle pl-4 pr-20 text-sm text-[#1F2026] outline-none transition focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/15"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearchTerm("");
+                  setSearchQuery("");
+                  setSearchResults([]);
+                  setSearchDropdownOpen(false);
+                  if (pathname === "/") {
+                    router.replace("/", { scroll: false });
+                  }
+                }}
+                className="absolute right-11 top-1 flex h-8 w-7 items-center justify-center rounded-lg text-gray-400 hover:text-gray-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              type="submit"
+              aria-label="Search"
+              className="absolute right-1 top-1 flex h-8 w-9 items-center justify-center rounded-lg bg-brand-soft text-brand transition hover:bg-brand hover:text-white"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
+
+          {searchDropdownOpen && searchTerm.trim() && (
+            <div className="absolute inset-x-0 top-11 z-50 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl">
+              {searching ? (
+                <div className="p-4 text-center text-xs text-[#7E818C]">
+                  Qidirilmoqda...
+                </div>
+              ) : searchResults.length === 0 ? (
+                <div className="p-4 text-center text-xs text-[#7E818C]">
+                  {t(lang, "noProductsFound")}
+                </div>
+              ) : (
+                <div className="max-h-80 divide-y divide-gray-100 overflow-y-auto">
+                  {searchResults.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={`/products/${item.id}`}
+                      onClick={() => setSearchDropdownOpen(false)}
+                      className="flex items-center gap-3 px-3.5 py-2.5 transition hover:bg-surface-subtle"
+                    >
+                      <div className="h-11 w-10 shrink-0 overflow-hidden rounded-lg bg-surface-muted">
+                        <ProductImage
+                          src={item.images?.[0]}
+                          alt={pickLocalized(item.title, lang)}
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-bold text-[#1F2026]">
+                          {pickLocalized(item.title, lang)}
+                        </p>
+                        <p className="mt-0.5 text-xs font-extrabold text-brand">
+                          {formatPrice(item.price, lang)}
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Right Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -371,6 +502,20 @@ export function Header() {
                           setNotifOpen(false);
                           if (notif.type === "ORDER_DELIVERED") {
                             router.push("/profile");
+                          } else if (
+                            notif.type === "NEW_ORDER" &&
+                            user &&
+                            user.role !== "CUSTOMER"
+                          ) {
+                            router.push("/dashboard");
+                          } else if (notif.type === "CHAT_MESSAGE") {
+                            const roomId = Number(notif.data?.room_id);
+                            if (user && user.role !== "CUSTOMER") {
+                              router.push("/dashboard");
+                            } else if (roomId) {
+                              setActiveChatRoomId(roomId);
+                              setChatOpen(true);
+                            }
                           }
                         }}
                         className={`cursor-pointer p-3.5 transition hover:bg-gray-50 ${

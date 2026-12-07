@@ -18,6 +18,7 @@ from app.models.user import User, UserRole
 from app.schemas.auth import (
     CustomerRegister,
     LoginRequest,
+    ProfileUpdateRequest,
     RefreshTokenRequest,
     SellerCreate,
     SellerUpdateByAdmin,
@@ -119,6 +120,37 @@ async def get_me(current_user: User = Depends(get_current_user)) -> UserOut:
     return UserOut.model_validate(current_user)
 
 
+@router.patch("/me", response_model=UserOut)
+async def update_my_profile(
+    payload: ProfileUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserOut:
+    """Allow any authenticated user (SuperAdmin, Seller, Customer) to update own name/password."""
+    if payload.full_name is not None:
+        current_user.full_name = payload.full_name.strip()
+
+    if current_user.role in (UserRole.SELLER, UserRole.SUPERADMIN):
+        if payload.shop_name is not None:
+            current_user.shop_name = payload.shop_name.strip()
+        if payload.shop_description is not None:
+            current_user.shop_description = payload.shop_description.model_dump()
+
+    if payload.new_password is not None:
+        if not payload.current_password or not verify_password(
+            payload.current_password, current_user.password_hash
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Current password is incorrect",
+            )
+        current_user.password_hash = hash_password(payload.new_password)
+
+    await db.commit()
+    await db.refresh(current_user)
+    return UserOut.model_validate(current_user)
+
+
 @router.post("/sellers", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def create_seller(
     payload: SellerCreate,
@@ -171,6 +203,16 @@ async def update_seller(
     if seller is None or seller.role != UserRole.SELLER:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Seller not found")
 
+    if payload.phone is not None and payload.phone != seller.phone:
+        existing = await db.scalar(
+            select(User.id).where(User.phone == payload.phone, User.id != seller_id)
+        )
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A user with this phone number already exists",
+            )
+        seller.phone = payload.phone
     if payload.full_name is not None:
         seller.full_name = payload.full_name.strip()
     if payload.shop_name is not None:

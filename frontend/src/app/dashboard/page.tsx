@@ -10,12 +10,14 @@ import {
   Settings,
   ShoppingCart,
   Store,
+  UserCog,
   Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { AccountProfileCard } from "@/components/AccountProfileCard";
 import { AdminAnalyticsTab } from "@/components/dashboard/AdminAnalyticsTab";
 import { AdminCategoriesTab } from "@/components/dashboard/AdminCategoriesTab";
 import { AdminSellersTab } from "@/components/dashboard/AdminSellersTab";
@@ -23,19 +25,31 @@ import { AdminSettingsTab } from "@/components/dashboard/AdminSettingsTab";
 import { SellerChatTab } from "@/components/dashboard/SellerChatTab";
 import { SellerOrdersTab } from "@/components/dashboard/SellerOrdersTab";
 import { SellerProductsTab } from "@/components/dashboard/SellerProductsTab";
+import { api } from "@/lib/api";
+import { Order } from "@/lib/types";
 import { useAppStore } from "@/store/useAppStore";
 
-type AdminTab = "analytics" | "sellers" | "categories" | "settings";
-type SellerTab = "products" | "orders" | "chat";
+type DashboardTab =
+  | "orders"
+  | "products"
+  | "categories"
+  | "chat"
+  | "analytics"
+  | "sellers"
+  | "settings"
+  | "account";
 
 export default function DashboardPage() {
   const router = useRouter();
   const hasHydrated = useAppStore((s) => s.hasHydrated);
   const user = useAppStore((s) => s.user);
+  const accessToken = useAppStore((s) => s.accessToken);
+  const notifications = useAppStore((s) => s.notifications);
+  const siteSettings = useAppStore((s) => s.siteSettings);
   const logout = useAppStore((s) => s.logout);
 
-  const [adminTab, setAdminTab] = useState<AdminTab>("analytics");
-  const [sellerTab, setSellerTab] = useState<SellerTab>("orders");
+  const [activeTab, setActiveTab] = useState<DashboardTab>("orders");
+  const [newOrdersCount, setNewOrdersCount] = useState(0);
 
   // Strict RBAC route protection: redirect unauthenticated or CUSTOMER users to homepage
   useEffect(() => {
@@ -44,6 +58,14 @@ export default function DashboardPage() {
       router.replace("/");
     }
   }, [hasHydrated, user, router]);
+
+  useEffect(() => {
+    if (!accessToken || !user || user.role === "CUSTOMER") return;
+    void api
+      .get<Order[]>("/orders/seller", { params: { status: "NEW" } })
+      .then((res) => setNewOrdersCount(res.data.length))
+      .catch(() => {});
+  }, [accessToken, user, notifications.length, activeTab]);
 
   if (!hasHydrated || !user || user.role === "CUSTOMER") {
     return (
@@ -54,47 +76,72 @@ export default function DashboardPage() {
   }
 
   const isSuperAdmin = user.role === "SUPERADMIN";
+  const unreadChatCount = notifications.filter(
+    (n) => !n.is_read && n.type === "CHAT_MESSAGE"
+  ).length;
+  const brandName =
+    siteSettings?.extra_links?.brand_name?.trim() || "QurtMarket";
 
-  const adminNav: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
+  const sellerNav: {
+    id: DashboardTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }[] = [
+    {
+      id: "orders",
+      label: "Buyurtmalar",
+      icon: <ShoppingCart className="h-4 w-4" />,
+      badge: newOrdersCount,
+    },
+    {
+      id: "products",
+      label: "Mahsulotlar",
+      icon: <Package className="h-4 w-4" />,
+    },
+    {
+      id: "categories",
+      label: "Kategoriyalar",
+      icon: <FolderTree className="h-4 w-4" />,
+    },
+    {
+      id: "chat",
+      label: "Mijozlar chati",
+      icon: <MessageCircle className="h-4 w-4" />,
+      badge: unreadChatCount,
+    },
+    {
+      id: "account",
+      label: "Akkaunt / Parol",
+      icon: <UserCog className="h-4 w-4" />,
+    },
+  ];
+
+  const adminNav: {
+    id: DashboardTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }[] = [
+    ...sellerNav,
     {
       id: "analytics",
-      label: "Analytics & Orders",
+      label: "Analitika",
       icon: <BarChart3 className="h-4 w-4" />,
     },
     {
       id: "sellers",
-      label: "Sellers",
+      label: "Sotuvchilar",
       icon: <Users className="h-4 w-4" />,
     },
     {
-      id: "categories",
-      label: "Categories",
-      icon: <FolderTree className="h-4 w-4" />,
-    },
-    {
       id: "settings",
-      label: "Site Settings",
+      label: "Sayt sozlamalari",
       icon: <Settings className="h-4 w-4" />,
     },
   ];
 
-  const sellerNav: { id: SellerTab; label: string; icon: React.ReactNode }[] = [
-    {
-      id: "orders",
-      label: "Orders",
-      icon: <ShoppingCart className="h-4 w-4" />,
-    },
-    {
-      id: "products",
-      label: "Products",
-      icon: <Package className="h-4 w-4" />,
-    },
-    {
-      id: "chat",
-      label: "Customer Chat",
-      icon: <MessageCircle className="h-4 w-4" />,
-    },
-  ];
+  const navItems = isSuperAdmin ? adminNav : sellerNav;
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
@@ -105,9 +152,9 @@ export default function DashboardPage() {
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white">
               <Store className="h-5 w-5" />
             </div>
-            <div>
-              <p className="text-sm font-extrabold text-[#1F2026]">
-                {isSuperAdmin ? "SuperAdmin" : user.shop_name || "Seller"}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-[#1F2026]">
+                {isSuperAdmin ? `${brandName} Admin` : user.shop_name || user.full_name}
               </p>
               <p className="text-[11px] font-medium text-[#7E818C]">
                 {user.phone}
@@ -117,37 +164,34 @@ export default function DashboardPage() {
         </div>
 
         <nav className="flex gap-1 overflow-x-auto p-3 md:flex-col">
-          {isSuperAdmin
-            ? adminNav.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setAdminTab(item.id)}
-                  className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
-                    adminTab === item.id
-                      ? "bg-brand text-white shadow-sm"
-                      : "text-[#4D5059] hover:bg-surface-muted"
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={`flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
+                activeTab === item.id
+                  ? "bg-brand text-white shadow-sm"
+                  : "text-[#4D5059] hover:bg-surface-muted"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                {item.icon}
+                <span>{item.label}</span>
+              </span>
+              {item.badge !== undefined && item.badge > 0 && (
+                <span
+                  className={`flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-extrabold ${
+                    activeTab === item.id
+                      ? "bg-white text-brand"
+                      : "bg-[#FF3B30] text-white"
                   }`}
                 >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </button>
-              ))
-            : sellerNav.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSellerTab(item.id)}
-                  className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
-                    sellerTab === item.id
-                      ? "bg-brand text-white shadow-sm"
-                      : "text-[#4D5059] hover:bg-surface-muted"
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </button>
-              ))}
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          ))}
         </nav>
 
         <div className="hidden space-y-2 border-t border-gray-100 p-4 md:block">
@@ -156,7 +200,7 @@ export default function DashboardPage() {
             className="flex items-center gap-2 rounded-xl border border-gray-200 px-3.5 py-2 text-xs font-bold text-[#1F2026] hover:bg-gray-50"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Back to Storefront</span>
+            <span>Do&apos;konga qaytish</span>
           </Link>
           <button
             type="button"
@@ -167,7 +211,7 @@ export default function DashboardPage() {
             className="flex w-full items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold text-red-600 hover:bg-red-50"
           >
             <LogOut className="h-4 w-4" />
-            <span>Log out</span>
+            <span>Chiqish</span>
           </button>
         </div>
       </aside>
@@ -181,7 +225,7 @@ export default function DashboardPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Storefront
+            Do&apos;kon
           </Link>
           <button
             type="button"
@@ -192,24 +236,20 @@ export default function DashboardPage() {
             className="inline-flex items-center gap-1.5 rounded-xl bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600"
           >
             <LogOut className="h-3.5 w-3.5" />
-            Log out
+            Chiqish
           </button>
         </div>
 
-        {isSuperAdmin ? (
-          <>
-            {adminTab === "analytics" && <AdminAnalyticsTab />}
-            {adminTab === "sellers" && <AdminSellersTab />}
-            {adminTab === "categories" && <AdminCategoriesTab />}
-            {adminTab === "settings" && <AdminSettingsTab />}
-          </>
-        ) : (
-          <>
-            {sellerTab === "orders" && <SellerOrdersTab />}
-            {sellerTab === "products" && <SellerProductsTab />}
-            {sellerTab === "chat" && <SellerChatTab />}
-          </>
+        {activeTab === "orders" && <SellerOrdersTab />}
+        {activeTab === "products" && <SellerProductsTab />}
+        {activeTab === "categories" && (
+          <AdminCategoriesTab canManageExisting={isSuperAdmin} />
         )}
+        {activeTab === "chat" && <SellerChatTab />}
+        {activeTab === "account" && <AccountProfileCard />}
+        {isSuperAdmin && activeTab === "analytics" && <AdminAnalyticsTab />}
+        {isSuperAdmin && activeTab === "sellers" && <AdminSellersTab />}
+        {isSuperAdmin && activeTab === "settings" && <AdminSettingsTab />}
       </div>
     </div>
   );

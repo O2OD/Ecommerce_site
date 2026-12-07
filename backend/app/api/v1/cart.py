@@ -74,8 +74,13 @@ async def add_to_cart(
     current_user: User = Depends(get_current_user),
 ) -> CartResponse:
     """Add a product to cart or increase its quantity."""
-    product = await db.get(Product, payload.product_id)
-    if product is None or not product.is_active:
+    stmt_prod = (
+        select(Product)
+        .where(Product.id == payload.product_id)
+        .options(selectinload(Product.seller))
+    )
+    product = (await db.execute(stmt_prod)).scalar_one_or_none()
+    if product is None or not product.is_active or not product.seller.is_active:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
 
     stmt = select(CartItem).where(
@@ -120,8 +125,13 @@ async def update_cart_item(
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not in cart")
 
-    product = await db.get(Product, product_id)
-    if product is None or not product.is_active:
+    stmt_prod = (
+        select(Product)
+        .where(Product.id == product_id)
+        .options(selectinload(Product.seller))
+    )
+    product = (await db.execute(stmt_prod)).scalar_one_or_none()
+    if product is None or not product.is_active or not product.seller.is_active:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product unavailable")
     if payload.quantity > product.stock:
         raise HTTPException(

@@ -21,7 +21,11 @@ async def get_or_create_chat_room(
 ) -> ChatRoom:
     """Find or create a 1-on-1 chat room between a customer and a seller."""
     seller = await db.get(User, seller_id)
-    if seller is None or seller.role != UserRole.SELLER or not seller.is_active:
+    if (
+        seller is None
+        or seller.role not in (UserRole.SELLER, UserRole.SUPERADMIN)
+        or not seller.is_active
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Seller not found")
 
     if customer.id == seller.id:

@@ -13,9 +13,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "QurtMarket — Universal Multi-Vendor Marketplace",
+  title: "UzMarket — Universal Multi-Vendor Marketplace",
   description:
-    "Uzum Market inspired universal multi-vendor e-commerce platform in Uzbekistan.",
+    "Universal multi-vendor e-commerce platform across all regions of Uzbekistan.",
 };
 
 export default function RootLayout({

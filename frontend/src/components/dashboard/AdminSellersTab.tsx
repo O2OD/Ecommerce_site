@@ -24,6 +24,11 @@ export function AdminSellersTab() {
   const [descEn, setDescEn] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [createdCredentials, setCreatedCredentials] = useState<{
+    phone: string;
+    password: string;
+    shopName: string;
+  } | null>(null);
 
   const loadSellers = useCallback(async () => {
     setLoading(true);
@@ -94,13 +99,14 @@ export function AdminSellersTab() {
 
       if (editingSeller) {
         const payload: Record<string, unknown> = {
+          phone: phone.trim(),
           full_name: fullName.trim(),
           shop_name: shopName.trim(),
           shop_description: shopDescription,
         };
         if (password.trim()) payload.password = password.trim();
         await api.patch(`/auth/sellers/${editingSeller.id}`, payload);
-        addToast({ title: "Seller Updated", message: shopName });
+        addToast({ title: "Sotuvchi yangilandi", message: shopName });
       } else {
         await api.post("/auth/sellers", {
           phone,
@@ -109,7 +115,12 @@ export function AdminSellersTab() {
           shop_name: shopName.trim(),
           shop_description: shopDescription,
         });
-        addToast({ title: "Seller Created", message: `${shopName} (${phone})` });
+        setCreatedCredentials({
+          phone,
+          password,
+          shopName: shopName.trim(),
+        });
+        addToast({ title: "Sotuvchi yaratildi", message: `${shopName} (${phone})` });
       }
       setModalOpen(false);
       await loadSellers();
@@ -127,10 +138,10 @@ export function AdminSellersTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#1F2026]">
-            Seller Accounts
+            Sotuvchilar boshqaruvi
           </h2>
           <p className="text-xs text-[#7E818C]">
-            Create seller credentials (+998 phone + password) and manage shop access.
+            Yangi sotuvchiga telefon (+998...) va parol yarating yoki mavjudlarini boshqaring.
           </p>
         </div>
 
@@ -140,9 +151,30 @@ export function AdminSellersTab() {
           className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-hover"
         >
           <Plus className="h-4 w-4" />
-          <span>Add Seller</span>
+          <span>Sotuvchi qo&apos;shish</span>
         </button>
       </div>
+
+      {createdCredentials && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+          <div>
+            <p className="font-bold">
+              Yangi sotuvchi tayyor ({createdCredentials.shopName})!
+            </p>
+            <p className="mt-0.5 font-mono">
+              Telefon: <strong>{createdCredentials.phone}</strong> • Parol:{" "}
+              <strong>{createdCredentials.password}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCreatedCredentials(null)}
+            className="rounded-lg bg-white px-3 py-1 font-bold text-emerald-700 shadow-sm hover:bg-emerald-100"
+          >
+            Yopish
+          </button>
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
         <div className="overflow-x-auto">
@@ -246,7 +278,7 @@ export function AdminSellersTab() {
             </button>
 
             <h3 className="text-lg font-extrabold text-[#1F2026]">
-              {editingSeller ? "Edit Seller" : "Create New Seller"}
+              {editingSeller ? "Sotuvchini tahrirlash" : "Yangi sotuvchi yaratish"}
             </h3>
 
             {error && (
@@ -256,25 +288,23 @@ export function AdminSellersTab() {
             )}
 
             <form onSubmit={handleSave} className="mt-4 space-y-3.5">
-              {!editingSeller && (
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-gray-700">
-                    Login Phone (+998...)
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+998901112233"
-                    className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-brand"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="mb-1 block text-xs font-bold text-gray-700">
+                  Kirish telefoni (+998...)
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+998XXXXXXXXX"
+                  className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-brand"
+                />
+              </div>
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-gray-700">
-                  {editingSeller ? "New Password (leave empty to keep)" : "Password"}
+                  {editingSeller ? "Yangi parol (o'zgartirmasangiz bo'sh qoldiring)" : "Parol"}
                 </label>
                 <input
                   type="password"

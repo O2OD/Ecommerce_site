@@ -26,6 +26,7 @@ export default function ProductDetailPage() {
   const productId = Number(params.id);
 
   const lang = useAppStore((s) => s.lang);
+  const user = useAppStore((s) => s.user);
   const accessToken = useAppStore((s) => s.accessToken);
   const cart = useAppStore((s) => s.cart);
   const wishlistIds = useAppStore((s) => s.wishlistIds);
@@ -33,6 +34,7 @@ export default function ProductDetailPage() {
   const updateCartQty = useAppStore((s) => s.updateCartQty);
   const toggleWishlist = useAppStore((s) => s.toggleWishlist);
   const openChatWithSeller = useAppStore((s) => s.openChatWithSeller);
+  const addToast = useAppStore((s) => s.addToast);
 
   const [product, setProduct] = useState<Product | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -316,14 +318,25 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Chat with Seller */}
-            <button
-              type="button"
-              onClick={() => void openChatWithSeller(product.seller_id, product.id)}
-              className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-brand/25 bg-brand-soft/60 text-sm font-bold text-brand transition hover:bg-brand-soft"
-            >
-              <MessageCircle className="h-4 w-4" />
-              <span>{t(lang, "chatWithSeller")}</span>
-            </button>
+            {user?.id !== product.seller_id && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await openChatWithSeller(product.seller_id, product.id);
+                  } catch {
+                    addToast({
+                      title: "Chat",
+                      message: "Could not open chat room with seller",
+                    });
+                  }
+                }}
+                className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-brand/25 bg-brand-soft/60 text-sm font-bold text-brand transition hover:bg-brand-soft"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>{t(lang, "chatWithSeller")}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

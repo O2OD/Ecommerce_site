@@ -80,10 +80,11 @@ async def get_room_messages(
     stmt = (
         select(ChatMessage)
         .where(ChatMessage.room_id == room_id)
-        .order_by(ChatMessage.created_at.asc())
+        .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
         .limit(limit)
     )
-    messages = (await db.execute(stmt)).scalars().all()
+    messages = list((await db.execute(stmt)).scalars().all())
+    messages.reverse()
     return [ChatMessageOut.model_validate(m) for m in messages]
 
 

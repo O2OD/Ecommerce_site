@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 import { api, registerTokenBridge } from "@/lib/api";
+import { normalizeCityName } from "@/lib/uzbekistan";
 import {
   AppNotification,
   CartResponse,
@@ -43,6 +44,7 @@ interface AppState {
   authModalOpen: boolean;
   chatOpen: boolean;
   activeChatRoomId: number | null;
+  searchQuery: string;
   toasts: ToastMessage[];
 
   setHasHydrated: (val: boolean) => void;
@@ -51,8 +53,10 @@ interface AppState {
   setAuthModalOpen: (open: boolean) => void;
   setChatOpen: (open: boolean) => void;
   setActiveChatRoomId: (roomId: number | null) => void;
+  setSearchQuery: (q: string) => void;
 
   setTokens: (access: string, refresh: string) => void;
+  setUser: (user: User) => void;
   setAuthSession: (data: TokenResponse) => void;
   logout: () => void;
 
@@ -82,7 +86,7 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       hasHydrated: false,
       lang: "uz",
-      city: "Tashkent",
+      city: "Samarqand",
       accessToken: null,
       refreshToken: null,
       user: null,
@@ -97,16 +101,25 @@ export const useAppStore = create<AppState>()(
       authModalOpen: false,
       chatOpen: false,
       activeChatRoomId: null,
+      searchQuery: "",
       toasts: [],
 
       setHasHydrated: (val) => set({ hasHydrated: val }),
       setLang: (lang) => set({ lang }),
-      setCity: (city) => set({ city }),
+      setCity: (city) =>
+        set({
+          city: normalizeCityName(
+            city,
+            get().siteSettings?.extra_links?.active_regions
+          ),
+        }),
       setAuthModalOpen: (open) => set({ authModalOpen: open }),
       setChatOpen: (open) => set({ chatOpen: open }),
       setActiveChatRoomId: (roomId) => set({ activeChatRoomId: roomId }),
+      setSearchQuery: (searchQuery) => set({ searchQuery }),
 
       setTokens: (accessToken, refreshToken) => set({ accessToken, refreshToken }),
+      setUser: (user) => set({ user }),
 
       setAuthSession: (data) => {
         set({
@@ -149,7 +162,14 @@ export const useAppStore = create<AppState>()(
             api.get<CategoryTree[]>("/categories"),
             api.get<SiteSettings>("/settings"),
           ]);
-          set({ categories: catsRes.data, siteSettings: settingsRes.data });
+          set({
+            categories: catsRes.data,
+            siteSettings: settingsRes.data,
+            city: normalizeCityName(
+              get().city,
+              settingsRes.data.extra_links?.active_regions
+            ),
+          });
         } catch {
           // Backend may be offline during static build
         }
@@ -284,7 +304,7 @@ export const useAppStore = create<AppState>()(
       },
     }),
     {
-      name: "qurt-market-store",
+      name: "uzmarket-store",
       partialize: (state) => ({
         lang: state.lang,
         city: state.city,
@@ -293,7 +313,10 @@ export const useAppStore = create<AppState>()(
         user: state.user,
       }),
       onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
+        if (state) {
+          state.setCity(state.city);
+          state.setHasHydrated(true);
+        }
       },
     }
   )

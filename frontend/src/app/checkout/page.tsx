@@ -7,19 +7,25 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { formatPrice, t } from "@/lib/i18n";
 import { Order } from "@/lib/types";
-import { UZBEKISTAN_CITIES } from "@/lib/uzbekistan";
+import { getActiveRegions, getRegionOption, normalizeCityName } from "@/lib/uzbekistan";
 import { useAppStore } from "@/store/useAppStore";
 
 export default function CheckoutPage() {
   const lang = useAppStore((s) => s.lang);
   const storeCity = useAppStore((s) => s.city);
+  const siteSettings = useAppStore((s) => s.siteSettings);
   const user = useAppStore((s) => s.user);
   const cart = useAppStore((s) => s.cart);
   const fetchCart = useAppStore((s) => s.fetchCart);
   const setAuthModalOpen = useAppStore((s) => s.setAuthModalOpen);
 
-  const [city, setCity] = useState(storeCity || UZBEKISTAN_CITIES[0].name);
-  const [district, setDistrict] = useState(UZBEKISTAN_CITIES[0].districts[0]);
+  const activeRegionsCsv = siteSettings?.extra_links?.active_regions;
+  const activeRegions = getActiveRegions(activeRegionsCsv);
+  const initialCity = normalizeCityName(storeCity, activeRegionsCsv);
+  const [city, setCity] = useState(initialCity);
+  const [district, setDistrict] = useState(
+    getRegionOption(initialCity, activeRegionsCsv).districts[0]
+  );
   const [phone, setPhone] = useState(user?.phone || "+998");
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -31,11 +37,14 @@ export default function CheckoutPage() {
   }, [user]);
 
   useEffect(() => {
-    const matched = UZBEKISTAN_CITIES.find((c) => c.name === city);
-    if (matched && !matched.districts.includes(district)) {
-      setDistrict(matched.districts[0]);
+    const matched = activeRegions.find((c) => c.name === city) || activeRegions[0];
+    if (matched) {
+      if (matched.name !== city) setCity(matched.name);
+      if (!matched.districts.includes(district)) {
+        setDistrict(matched.districts[0]);
+      }
     }
-  }, [city, district]);
+  }, [city, district, activeRegions]);
 
   if (!user) {
     return (
@@ -87,7 +96,7 @@ export default function CheckoutPage() {
   }
 
   const activeCityObj =
-    UZBEKISTAN_CITIES.find((c) => c.name === city) || UZBEKISTAN_CITIES[0];
+    activeRegions.find((c) => c.name === city) || activeRegions[0];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,7 +149,7 @@ export default function CheckoutPage() {
               onChange={(e) => setCity(e.target.value)}
               className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-sm outline-none focus:border-brand"
             >
-              {UZBEKISTAN_CITIES.map((c) => (
+              {activeRegions.map((c) => (
                 <option key={c.name} value={c.name}>
                   {c.name}
                 </option>
@@ -175,7 +184,7 @@ export default function CheckoutPage() {
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+998901234567"
+              placeholder="+998XXXXXXXXX"
               className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-sm outline-none focus:border-brand"
             />
           </div>

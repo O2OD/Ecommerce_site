@@ -12,9 +12,11 @@ export default function ChatPage() {
   const user = useAppStore((s) => s.user);
   const accessToken = useAppStore((s) => s.accessToken);
   const lang = useAppStore((s) => s.lang);
+  const notifications = useAppStore((s) => s.notifications);
   const activeChatRoomId = useAppStore((s) => s.activeChatRoomId);
   const setActiveChatRoomId = useAppStore((s) => s.setActiveChatRoomId);
   const setAuthModalOpen = useAppStore((s) => s.setAuthModalOpen);
+  const addToast = useAppStore((s) => s.addToast);
 
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -24,13 +26,16 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (!accessToken) return;
-    void api.get<ChatRoom[]>("/chat/rooms").then((res) => {
-      setRooms(res.data);
-      if (!activeChatRoomId && res.data.length > 0) {
-        setActiveChatRoomId(res.data[0].id);
-      }
-    });
-  }, [accessToken, activeChatRoomId, setActiveChatRoomId]);
+    void api
+      .get<ChatRoom[]>("/chat/rooms")
+      .then((res) => {
+        setRooms(res.data);
+        if (!useAppStore.getState().activeChatRoomId && res.data.length > 0) {
+          setActiveChatRoomId(res.data[0].id);
+        }
+      })
+      .catch(() => {});
+  }, [accessToken, notifications.length, setActiveChatRoomId]);
 
   useEffect(() => {
     if (!accessToken || !activeChatRoomId) return;
@@ -40,6 +45,9 @@ export default function ChatPage() {
       .get<ChatMessage[]>(`/chat/rooms/${activeChatRoomId}/messages`)
       .then((res) => {
         if (!cancelled) setMessages(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setMessages([]);
       });
 
     const ws = new WebSocket(
@@ -100,11 +108,18 @@ export default function ChatPage() {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ content }));
     } else {
-      const res = await api.post<ChatMessage>(
-        `/chat/rooms/${activeChatRoomId}/messages`,
-        { content }
-      );
-      setMessages((prev) => [...prev, res.data]);
+      try {
+        const res = await api.post<ChatMessage>(
+          `/chat/rooms/${activeChatRoomId}/messages`,
+          { content }
+        );
+        setMessages((prev) =>
+          prev.some((m) => m.id === res.data.id) ? prev : [...prev, res.data]
+        );
+      } catch {
+        setDraft(content);
+        addToast({ title: "Chat Error", message: "Could not send message" });
+      }
     }
   };
 

@@ -57,6 +57,7 @@ async def checkout_cart(
     products_stmt = (
         select(Product)
         .where(Product.id.in_(product_ids))
+        .options(selectinload(Product.seller))
         .with_for_update()
     )
     products_map = {
@@ -66,15 +67,17 @@ async def checkout_cart(
     items_by_seller: Dict[int, List[tuple[CartItem, Product]]] = defaultdict(list)
     for ci in cart_items:
         product = products_map.get(ci.product_id)
-        if not product or not product.is_active:
+        if not product or not product.is_active or not product.seller.is_active:
+            title_label = product.title.get("uz") if product and product.title else f"#{ci.product_id}"
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Product ID {ci.product_id} is unavailable",
+                detail=f"Product '{title_label}' is unavailable",
             )
         if product.stock < ci.quantity:
+            title_label = product.title.get("uz") if product.title else f"#{product.id}"
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Insufficient stock for product ID {product.id} (available: {product.stock})",
+                detail=f"Insufficient stock for '{title_label}' (available: {product.stock})",
             )
         items_by_seller[product.seller_id].append((ci, product))
 

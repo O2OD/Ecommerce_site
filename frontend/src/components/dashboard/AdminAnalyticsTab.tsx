@@ -68,7 +68,7 @@ export function AdminAnalyticsTab() {
         <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#7E818C]">
-              Total Revenue (Non-Cancelled)
+              Umumiy tushum (bekor qilinmagan)
             </span>
             <DollarSign className="h-5 w-5 text-brand" />
           </div>
@@ -76,14 +76,14 @@ export function AdminAnalyticsTab() {
             {formatPrice(analytics?.total_revenue ?? 0, lang)}
           </p>
           <p className="mt-1 text-xs text-emerald-600">
-            Delivered: {formatPrice(analytics?.delivered_revenue ?? 0, lang)}
+            Yetkazilgan: {formatPrice(analytics?.delivered_revenue ?? 0, lang)}
           </p>
         </div>
 
         <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#7E818C]">
-              Total Orders
+              Jami buyurtmalar
             </span>
             <ShoppingCart className="h-5 w-5 text-blue-600" />
           </div>
@@ -91,7 +91,7 @@ export function AdminAnalyticsTab() {
             {analytics?.total_orders ?? 0}
           </p>
           <p className="mt-1 text-xs text-[#7E818C]">
-            New: {analytics?.new_orders ?? 0} • Delivered:{" "}
+            Yangi: {analytics?.new_orders ?? 0} • Yetkazildi:{" "}
             {analytics?.delivered_orders ?? 0}
           </p>
         </div>
@@ -99,7 +99,7 @@ export function AdminAnalyticsTab() {
         <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#7E818C]">
-              Active Users
+              Faol foydalanuvchilar
             </span>
             <Users className="h-5 w-5 text-emerald-600" />
           </div>
@@ -107,7 +107,7 @@ export function AdminAnalyticsTab() {
             {analytics?.active_users ?? 0}
           </p>
           <p className="mt-1 text-xs text-[#7E818C]">
-            Sellers: {analytics?.active_sellers ?? 0} • Customers:{" "}
+            Sotuvchilar: {analytics?.active_sellers ?? 0} • Xaridorlar:{" "}
             {analytics?.active_customers ?? 0}
           </p>
         </div>
@@ -115,15 +115,15 @@ export function AdminAnalyticsTab() {
         <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#7E818C]">
-              Catalog Scale
+              Katalog hajmi
             </span>
             <Package className="h-5 w-5 text-amber-600" />
           </div>
           <p className="mt-2 text-2xl font-extrabold text-[#1F2026]">
-            {analytics?.total_products ?? 0} Products
+            {analytics?.total_products ?? 0} ta mahsulot
           </p>
           <p className="mt-1 text-xs text-[#7E818C]">
-            Across {analytics?.total_categories ?? 0} categories
+            {analytics?.total_categories ?? 0} ta kategoriyada
           </p>
         </div>
       </div>
@@ -132,11 +132,11 @@ export function AdminAnalyticsTab() {
       <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
           <h3 className="text-base font-bold text-[#1F2026]">
-            Recent Platform Orders
+            So&apos;nggi buyurtmalar
           </h3>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            Live PostgreSQL Data
+            PostgreSQL jonli ma&apos;lumotlari
           </span>
         </div>
 

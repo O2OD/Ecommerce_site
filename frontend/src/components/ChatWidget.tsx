@@ -13,11 +13,13 @@ export function ChatWidget() {
   const user = useAppStore((s) => s.user);
   const accessToken = useAppStore((s) => s.accessToken);
   const lang = useAppStore((s) => s.lang);
+  const notifications = useAppStore((s) => s.notifications);
   const chatOpen = useAppStore((s) => s.chatOpen);
   const setChatOpen = useAppStore((s) => s.setChatOpen);
   const activeChatRoomId = useAppStore((s) => s.activeChatRoomId);
   const setActiveChatRoomId = useAppStore((s) => s.setActiveChatRoomId);
   const setAuthModalOpen = useAppStore((s) => s.setAuthModalOpen);
+  const addToast = useAppStore((s) => s.addToast);
 
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -27,8 +29,11 @@ export function ChatWidget() {
 
   useEffect(() => {
     if (!chatOpen || !accessToken) return;
-    void api.get<ChatRoom[]>("/chat/rooms").then((res) => setRooms(res.data));
-  }, [chatOpen, accessToken]);
+    void api
+      .get<ChatRoom[]>("/chat/rooms")
+      .then((res) => setRooms(res.data))
+      .catch(() => {});
+  }, [chatOpen, accessToken, notifications.length]);
 
   useEffect(() => {
     if (!chatOpen || !activeChatRoomId || !accessToken) return;
@@ -38,6 +43,9 @@ export function ChatWidget() {
       .get<ChatMessage[]>(`/chat/rooms/${activeChatRoomId}/messages`)
       .then((res) => {
         if (!cancelled) setMessages(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setMessages([]);
       });
 
     const ws = new WebSocket(
@@ -82,15 +90,27 @@ export function ChatWidget() {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ content }));
     } else {
-      const res = await api.post<ChatMessage>(
-        `/chat/rooms/${activeChatRoomId}/messages`,
-        { content }
-      );
-      setMessages((prev) => [...prev, res.data]);
+      try {
+        const res = await api.post<ChatMessage>(
+          `/chat/rooms/${activeChatRoomId}/messages`,
+          { content }
+        );
+        setMessages((prev) =>
+          prev.some((m) => m.id === res.data.id) ? prev : [...prev, res.data]
+        );
+      } catch {
+        setDraft(content);
+        addToast({ title: "Chat Error", message: "Could not send message" });
+      }
     }
   };
 
   const activeRoom = rooms.find((r) => r.id === activeChatRoomId);
+  const activePeer = activeRoom
+    ? user?.id === activeRoom.customer_id
+      ? activeRoom.seller
+      : activeRoom.customer
+    : null;
 
   return (
     <>
@@ -129,8 +149,8 @@ export function ChatWidget() {
               )}
               <div>
                 <p className="text-sm font-bold">
-                  {activeRoom
-                    ? activeRoom.seller?.shop_name || activeRoom.seller?.full_name
+                  {activePeer
+                    ? activePeer.shop_name || activePeer.full_name
                     : t(lang, "myChats")}
                 </p>
               </div>

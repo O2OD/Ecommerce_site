@@ -10,6 +10,8 @@ import { useAppStore } from "@/store/useAppStore";
 export function SellerChatTab() {
   const user = useAppStore((s) => s.user);
   const accessToken = useAppStore((s) => s.accessToken);
+  const notifications = useAppStore((s) => s.notifications);
+  const addToast = useAppStore((s) => s.addToast);
 
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
@@ -20,13 +22,16 @@ export function SellerChatTab() {
 
   useEffect(() => {
     if (!accessToken) return;
-    api.get<ChatRoom[]>("/chat/rooms").then((res) => {
-      setRooms(res.data);
-      if (res.data.length > 0 && selectedRoomId === null) {
-        setSelectedRoomId(res.data[0].id);
-      }
-    });
-  }, [accessToken, selectedRoomId]);
+    void api
+      .get<ChatRoom[]>("/chat/rooms")
+      .then((res) => {
+        setRooms(res.data);
+        setSelectedRoomId((prev) =>
+          prev === null && res.data.length > 0 ? res.data[0].id : prev
+        );
+      })
+      .catch(() => {});
+  }, [accessToken, notifications.length]);
 
   useEffect(() => {
     if (!accessToken || !selectedRoomId) return;
@@ -36,6 +41,9 @@ export function SellerChatTab() {
       .get<ChatMessage[]>(`/chat/rooms/${selectedRoomId}/messages`)
       .then((res) => {
         if (!cancelled) setMessages(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setMessages([]);
       });
 
     const ws = new WebSocket(
@@ -80,11 +88,18 @@ export function SellerChatTab() {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ content }));
     } else {
-      const res = await api.post<ChatMessage>(
-        `/chat/rooms/${selectedRoomId}/messages`,
-        { content }
-      );
-      setMessages((prev) => [...prev, res.data]);
+      try {
+        const res = await api.post<ChatMessage>(
+          `/chat/rooms/${selectedRoomId}/messages`,
+          { content }
+        );
+        setMessages((prev) =>
+          prev.some((m) => m.id === res.data.id) ? prev : [...prev, res.data]
+        );
+      } catch {
+        setDraft(content);
+        addToast({ title: "Chat Error", message: "Could not send reply" });
+      }
     }
   };
 
@@ -92,12 +107,12 @@ export function SellerChatTab() {
     <div className="grid h-[72vh] min-h-[480px] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm md:grid-cols-12">
       <div className="border-b border-gray-100 bg-surface-subtle md:col-span-4 md:border-b-0 md:border-r">
         <div className="border-b border-gray-100 px-4 py-3 text-xs font-extrabold uppercase text-[#7E818C]">
-          Customer Inquiries ({rooms.length})
+          Mijozlar murojaatlari ({rooms.length})
         </div>
         <div className="divide-y divide-gray-100 overflow-y-auto">
           {rooms.length === 0 ? (
             <div className="p-8 text-center text-xs text-gray-400">
-              No customer messages yet.
+              Hozircha mijozlardan xabarlar yo&apos;q.
             </div>
           ) : (
             rooms.map((room) => {
@@ -136,7 +151,7 @@ export function SellerChatTab() {
         {!selectedRoomId ? (
           <div className="flex flex-1 items-center justify-center text-xs text-gray-400">
             <MessageCircle className="mr-2 h-5 w-5" />
-            Select a conversation to reply
+            Javob yozish uchun suhbatni tanlang
           </div>
         ) : (
           <>
@@ -171,7 +186,7 @@ export function SellerChatTab() {
                 type="text"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="Write a reply to the customer..."
+                placeholder="Mijozga javob yozing..."
                 className="h-10 flex-1 rounded-xl bg-surface-muted px-4 text-xs outline-none focus:ring-2 focus:ring-brand/20"
               />
               <button
@@ -179,7 +194,7 @@ export function SellerChatTab() {
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-xs font-bold text-white hover:bg-brand-hover"
               >
                 <Send className="h-3.5 w-3.5" />
-                Send
+                Yuborish
               </button>
             </form>
           </>

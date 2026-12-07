@@ -188,3 +188,296 @@ async def test_seller_cannot_update_other_sellers_order() -> None:
     with pytest.raises(HTTPException) as exc:
         await update_order_status(db, 101, OrderStatus.CONFIRMED, other_seller)
     assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_seller_can_create_category_via_api(tmp_path: Path) -> None:
+    from datetime import datetime, timezone
+    from fastapi.testclient import TestClient
+    from app.core.database import get_db
+    from app.core.dependencies import get_current_user
+
+    seller_user = SimpleNamespace(
+        id=7,
+        phone="+998901112233",
+        full_name="Test Seller",
+        role=UserRole.SELLER,
+        is_active=True,
+    )
+
+    mock_db = MagicMock()
+    mock_db.scalar = AsyncMock(return_value=None)
+    mock_db.get = AsyncMock(return_value=None)
+    mock_db.add = MagicMock()
+    mock_db.commit = AsyncMock()
+
+    async def fake_refresh(obj: object) -> None:
+        setattr(obj, "id", 15)
+        setattr(obj, "created_at", datetime.now(timezone.utc))
+
+    mock_db.refresh = AsyncMock(side_effect=fake_refresh)
+
+    async def override_db():
+        yield mock_db
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: seller_user
+    try:
+        client = TestClient(app)
+        resp = client.post(
+            "/api/v1/categories",
+            json={
+                "parent_id": None,
+                "name": {"uz": "Sport", "ru": "Спорт", "en": "Sports"},
+                "slug": "sports",
+                "icon": "dumbbell",
+                "sort_order": 5,
+                "is_active": True,
+            },
+        )
+        assert resp.status_code == 201
+        data = resp.json()
+        assert data["id"] == 15
+        assert data["slug"] == "sports"
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_delete_product_with_orders_returns_409() -> None:
+    from app.api.v1.products import delete_product
+
+    seller_actor = SimpleNamespace(id=20, role=UserRole.SELLER)
+    fake_product = SimpleNamespace(id=55, seller_id=20)
+
+    db = MagicMock()
+    db.get = AsyncMock(return_value=fake_product)
+    db.scalar = AsyncMock(return_value=999)
+
+    with pytest.raises(HTTPException) as exc:
+        await delete_product(product_id=55, db=db, actor=seller_actor)
+    assert exc.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_delete_category_with_products_returns_409() -> None:
+    from app.api.v1.categories import delete_category
+
+    admin_actor = SimpleNamespace(id=1, role=UserRole.SUPERADMIN)
+    fake_category = SimpleNamespace(id=3)
+
+    db = MagicMock()
+    db.get = AsyncMock(return_value=fake_category)
+    exec_result = MagicMock()
+    exec_result.all.return_value = [(3, None), (4, 3)]
+    db.execute = AsyncMock(return_value=exec_result)
+    db.scalar = AsyncMock(return_value=77)
+
+    with pytest.raises(HTTPException) as exc:
+        await delete_category(category_id=3, db=db, _=admin_actor)
+    assert exc.value.status_code == 409
+
+
+def test_upload_product_images_endpoint(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+    from app.core.config import settings
+    from app.core.dependencies import get_current_user
+
+    seller_user = SimpleNamespace(
+        id=7,
+        phone="+998901112233",
+        full_name="Test Seller",
+        role=UserRole.SELLER,
+        is_active=True,
+    )
+
+    img = Image.new("RGB", (400, 400), color=(112, 0, 255))
+    buf = BytesIO()
+    img.save(buf, format="JPEG")
+    buf.seek(0)
+
+    orig_media_dir = settings.MEDIA_DIR
+    settings.MEDIA_DIR = str(tmp_path)
+    app.dependency_overrides[get_current_user] = lambda: seller_user
+    try:
+        client = TestClient(app)
+        resp = client.post(
+            "/api/v1/products/upload-images",
+            files=[("files", ("photo.jpg", buf.getvalue(), "image/jpg"))],
+        )
+        assert resp.status_code == 200
+        urls = resp.json()["urls"]
+        assert len(urls) == 1
+        assert urls[0].startswith("/media/products/")
+        assert urls[0].endswith(".webp")
+    finally:
+        settings.MEDIA_DIR = orig_media_dir
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_superadmin_can_update_brand_and_active_regions() -> None:
+    from datetime import datetime, timezone
+    from fastapi.testclient import TestClient
+    from app.core.database import get_db
+    from app.core.dependencies import get_current_user
+    from app.models.settings import SiteSettings
+
+    admin_user = SimpleNamespace(
+        id=1,
+        phone="+998900000000",
+        full_name="Platform Owner",
+        role=UserRole.SUPERADMIN,
+        is_active=True,
+    )
+    fake_settings = SiteSettings(
+        id=1,
+        extra_links={},
+        updated_at=datetime.now(timezone.utc),
+    )
+
+    mock_db = MagicMock()
+    mock_db.get = AsyncMock(return_value=fake_settings)
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    async def override_db():
+        yield mock_db
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: admin_user
+    try:
+        client = TestClient(app)
+        resp = client.put(
+            "/api/v1/settings",
+            json={
+                "extra_links": {
+                    "brand_name": "Samarqand Market",
+                    "active_regions": "Samarqand,Toshkent shahri",
+                }
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["extra_links"]["brand_name"] == "Samarqand Market"
+        assert body["extra_links"]["active_regions"] == "Samarqand,Toshkent shahri"
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_update_my_profile_and_password() -> None:
+    from datetime import datetime, timezone
+    from fastapi.testclient import TestClient
+    from app.core.database import get_db
+    from app.core.dependencies import get_current_user
+
+    fake_user = SimpleNamespace(
+        id=1,
+        phone="+998900000000",
+        full_name="Old Name",
+        password_hash=hash_password("OldPass123!"),
+        role=UserRole.SUPERADMIN,
+        shop_name=None,
+        shop_description=None,
+        is_active=True,
+        created_at=datetime.now(timezone.utc),
+    )
+
+    mock_db = MagicMock()
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    async def override_db():
+        yield mock_db
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: fake_user
+    try:
+        client = TestClient(app)
+
+        bad_resp = client.patch(
+            "/api/v1/auth/me",
+            json={"current_password": "WrongPassword", "new_password": "NewPass123!"},
+        )
+        assert bad_resp.status_code == 400
+
+        ok_resp = client.patch(
+            "/api/v1/auth/me",
+            json={
+                "full_name": "Yangi Admin",
+                "shop_name": "Asosiy Do'kon",
+                "current_password": "OldPass123!",
+                "new_password": "NewPass123!",
+            },
+        )
+        assert ok_resp.status_code == 200
+        assert ok_resp.json()["full_name"] == "Yangi Admin"
+        assert ok_resp.json()["shop_name"] == "Asosiy Do'kon"
+        assert verify_password("NewPass123!", fake_user.password_hash) is True
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_production_settings_reject_placeholder_secret() -> None:
+    from app.core.config import Settings
+
+    with pytest.raises(ValueError):
+        Settings(
+            DEBUG=False,
+            SECRET_KEY="change-this-super-secret-jwt-key-in-production-min-32-chars",
+        )
+
+    with pytest.raises(ValueError):
+        Settings(DEBUG=False, SECRET_KEY="short")
+
+
+@pytest.mark.asyncio
+async def test_deactivated_seller_product_hidden_from_public_and_cart() -> None:
+    from datetime import datetime, timezone
+    from app.api.v1.products import get_product
+    from app.api.v1.cart import add_to_cart
+    from app.schemas.cart import CartItemAdd
+
+    inactive_seller = SimpleNamespace(
+        id=9,
+        full_name="Inactive Seller",
+        shop_name="Closed Shop",
+        is_active=False,
+    )
+    hidden_product = SimpleNamespace(
+        id=10,
+        seller_id=9,
+        category_id=1,
+        title={"uz": "Yopiq", "ru": "Закрыт", "en": "Closed"},
+        description={"uz": "Yopiq", "ru": "Закрыт", "en": "Closed"},
+        price=Decimal("10000.00"),
+        old_price=None,
+        stock=5,
+        images=[],
+        attributes={},
+        rating_avg=0.0,
+        reviews_count=0,
+        is_active=True,
+        seller=inactive_seller,
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+    )
+
+    db = MagicMock()
+    exec_res = MagicMock()
+    exec_res.scalar_one_or_none.return_value = hidden_product
+    db.execute = AsyncMock(return_value=exec_res)
+
+    with pytest.raises(HTTPException) as prod_exc:
+        await get_product(product_id=10, db=db, current_user=None)
+    assert prod_exc.value.status_code == 404
+
+    customer = SimpleNamespace(id=50, role=UserRole.CUSTOMER)
+    with pytest.raises(HTTPException) as cart_exc:
+        await add_to_cart(
+            payload=CartItemAdd(product_id=10, quantity=1),
+            db=db,
+            current_user=customer,
+        )
+    assert cart_exc.value.status_code == 404

@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, Home, MessageCircle, ShoppingBag, User as UserIcon } from "lucide-react";
+import { Heart, Home, MessageCircle, ShieldCheck, ShoppingBag, User as UserIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -59,6 +59,18 @@ export function MobileBottomNav() {
         )}
         <span>{t(lang, "favorites")}</span>
       </Link>
+
+      {(user?.role === "SELLER" || user?.role === "SUPERADMIN") && (
+        <Link
+          href="/dashboard"
+          className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${
+            pathname === "/dashboard" ? "text-brand" : "text-gray-500"
+          }`}
+        >
+          <ShieldCheck className="h-5 w-5" />
+          <span>Dashboard</span>
+        </Link>
+      )}
 
       <Link
         href="/chat"

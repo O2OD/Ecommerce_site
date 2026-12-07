@@ -17,7 +17,11 @@ interface FlatCategory {
   is_active: boolean;
 }
 
-export function AdminCategoriesTab() {
+interface AdminCategoriesTabProps {
+  canManageExisting?: boolean;
+}
+
+export function AdminCategoriesTab({ canManageExisting = true }: AdminCategoriesTabProps) {
   const addToast = useAppStore((s) => s.addToast);
   const fetchPublicData = useAppStore((s) => s.fetchPublicData);
 
@@ -31,6 +35,7 @@ export function AdminCategoriesTab() {
   const [nameRu, setNameRu] = useState("");
   const [nameEn, setNameEn] = useState("");
   const [slug, setSlug] = useState("");
+  const [slugTouched, setSlugTouched] = useState(false);
   const [icon, setIcon] = useState("tag");
   const [sortOrder, setSortOrder] = useState("0");
   const [isActive, setIsActive] = useState(true);
@@ -60,6 +65,7 @@ export function AdminCategoriesTab() {
     setNameRu("");
     setNameEn("");
     setSlug("");
+    setSlugTouched(false);
     setIcon("tag");
     setSortOrder("0");
     setIsActive(true);
@@ -74,6 +80,7 @@ export function AdminCategoriesTab() {
     setNameRu(cat.name.ru);
     setNameEn(cat.name.en);
     setSlug(cat.slug);
+    setSlugTouched(true);
     setIcon(cat.icon || "");
     setSortOrder(String(cat.sort_order));
     setIsActive(cat.is_active);
@@ -102,9 +109,14 @@ export function AdminCategoriesTab() {
     setError(null);
     setSaving(true);
     try {
+      const safeUz = nameUz.trim();
       const payload = {
         parent_id: parentId ? Number(parentId) : null,
-        name: { uz: nameUz.trim(), ru: nameRu.trim(), en: nameEn.trim() },
+        name: {
+          uz: safeUz,
+          ru: nameRu.trim() || safeUz,
+          en: nameEn.trim() || safeUz,
+        },
         slug: slug.trim().toLowerCase(),
         icon: icon.trim() || null,
         sort_order: Number(sortOrder) || 0,
@@ -137,10 +149,10 @@ export function AdminCategoriesTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#1F2026]">
-            Categories & Sub-categories
+            Kategoriyalar
           </h2>
           <p className="text-xs text-[#7E818C]">
-            Manage multilingual UZ / RU / EN hierarchy for storefront mega-menu.
+            Do&apos;kon katalogi uchun asosiy va ichki kategoriyalarni boshqaring.
           </p>
         </div>
 
@@ -150,7 +162,7 @@ export function AdminCategoriesTab() {
           className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-hover"
         >
           <Plus className="h-4 w-4" />
-          <span>Add Category</span>
+          <span>Kategoriya qo&apos;shish</span>
         </button>
       </div>
 
@@ -164,13 +176,13 @@ export function AdminCategoriesTab() {
                 <th className="px-4 py-3">Slug</th>
                 <th className="px-4 py-3">Order</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                {canManageExisting && <th className="px-4 py-3 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
+                  <td colSpan={canManageExisting ? 6 : 5} className="px-4 py-8 text-center text-gray-400">
                     Loading categories...
                   </td>
                 </tr>
@@ -210,25 +222,27 @@ export function AdminCategoriesTab() {
                         {cat.is_active ? "Active" : "Hidden"}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(cat)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 font-semibold text-gray-700 hover:bg-gray-100"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(cat)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 font-semibold text-red-600 hover:bg-red-100"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
+                    {canManageExisting && (
+                      <td className="px-4 py-3">
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEdit(cat)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 font-semibold text-gray-700 hover:bg-gray-100"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(cat)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 font-semibold text-red-600 hover:bg-red-100"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -286,28 +300,38 @@ export function AdminCategoriesTab() {
                 <input
                   type="text"
                   required
-                  placeholder="Name (UZ)"
+                  placeholder="Kategoriya nomi (UZ) *"
                   value={nameUz}
-                  onChange={(e) => setNameUz(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNameUz(val);
+                    if (!editing && !slugTouched && !nameEn.trim()) {
+                      setSlug(
+                        val
+                          .toLowerCase()
+                          .replace(/['ʻ’`]/g, "")
+                          .replace(/[^a-z0-9]+/g, "-")
+                          .replace(/^-|-$/g, "")
+                      );
+                    }
+                  }}
                   className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs outline-none focus:border-brand"
                 />
                 <input
                   type="text"
-                  required
-                  placeholder="Название (RU)"
+                  placeholder="Название (RU) — ixtiyoriy"
                   value={nameRu}
                   onChange={(e) => setNameRu(e.target.value)}
                   className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs outline-none focus:border-brand"
                 />
                 <input
                   type="text"
-                  required
-                  placeholder="Name (EN)"
+                  placeholder="Name (EN) — ixtiyoriy"
                   value={nameEn}
                   onChange={(e) => {
                     const val = e.target.value;
                     setNameEn(val);
-                    if (!editing && !slug) {
+                    if (!editing && !slugTouched) {
                       setSlug(
                         val
                           .toLowerCase()
@@ -330,8 +354,11 @@ export function AdminCategoriesTab() {
                     required
                     pattern="^[a-z0-9-]+$"
                     value={slug}
-                    onChange={(e) => setSlug(e.target.value)}
-                    placeholder="qurt-snacks"
+                    onChange={(e) => {
+                      setSlugTouched(true);
+                      setSlug(e.target.value);
+                    }}
+                    placeholder="electronics-audio"
                     className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-brand"
                   />
                 </div>

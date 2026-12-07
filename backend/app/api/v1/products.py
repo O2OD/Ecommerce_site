@@ -4,12 +4,14 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import String, cast, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.dependencies import require_seller, require_seller_or_superadmin
+from app.core.dependencies import get_current_user_optional, require_seller_or_superadmin
 from app.models.category import Category
+from app.models.order import OrderItem
 from app.models.product import Product
 from app.models.user import User, UserRole
 from app.schemas.common import MessageResponse, PaginatedResponse
@@ -50,7 +52,7 @@ async def list_products(
     db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[ProductOut]:
     """Public catalog listing with filtering, multilingual search, and real-time social proof."""
-    filters = [Product.is_active.is_(True)]
+    filters = [Product.is_active.is_(True), User.is_active.is_(True)]
 
     if category_id is not None:
         cat_ids = await _collect_descendant_category_ids(db, category_id)
@@ -73,7 +75,10 @@ async def list_products(
         )
 
     total = int(
-        await db.scalar(select(func.count(Product.id)).where(*filters)) or 0
+        await db.scalar(
+            select(func.count(Product.id)).join(User, Product.seller_id == User.id).where(*filters)
+        )
+        or 0
     )
 
     order_clause = {
@@ -85,6 +90,7 @@ async def list_products(
 
     stmt = (
         select(Product)
+        .join(User, Product.seller_id == User.id)
         .where(*filters)
         .options(selectinload(Product.seller))
         .order_by(order_clause, Product.id.desc())
@@ -109,15 +115,16 @@ async def list_my_products(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
-    seller: User = Depends(require_seller),
+    seller: User = Depends(require_seller_or_superadmin),
 ) -> PaginatedResponse[ProductOut]:
-    """List all products owned by the authenticated Seller."""
+    """List products owned by the authenticated Seller, or all platform products for SuperAdmin."""
+    filters = [] if seller.role == UserRole.SUPERADMIN else [Product.seller_id == seller.id]
     total = int(
-        await db.scalar(select(func.count(Product.id)).where(Product.seller_id == seller.id)) or 0
+        await db.scalar(select(func.count(Product.id)).where(*filters)) or 0
     )
     stmt = (
         select(Product)
-        .where(Product.seller_id == seller.id)
+        .where(*filters)
         .options(selectinload(Product.seller))
         .order_by(Product.created_at.desc())
         .offset((page - 1) * page_size)
@@ -140,6 +147,7 @@ async def list_my_products(
 async def get_product(
     product_id: int,
     db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ) -> ProductOut:
     """Get product detail with real-time in_carts_count and sold_count social proof."""
     stmt = (
@@ -150,6 +158,13 @@ async def get_product(
     product = (await db.execute(stmt)).scalar_one_or_none()
     if product is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
+    is_owner_or_admin = current_user is not None and (
+        current_user.role == UserRole.SUPERADMIN or current_user.id == product.seller_id
+    )
+    if not is_owner_or_admin and (not product.is_active or not product.seller.is_active):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+
     serialized = await serialize_products(db, [product])
     return serialized[0]
 
@@ -168,9 +183,9 @@ async def upload_product_images(
 async def create_product(
     payload: ProductCreate,
     db: AsyncSession = Depends(get_db),
-    seller: User = Depends(require_seller),
+    seller: User = Depends(require_seller_or_superadmin),
 ) -> ProductOut:
-    """Seller creates a new product."""
+    """Seller or SuperAdmin creates a new product."""
     category = await db.get(Category, payload.category_id)
     if category is None or not category.is_active:
         raise HTTPException(
@@ -248,7 +263,7 @@ async def delete_product(
     db: AsyncSession = Depends(get_db),
     actor: User = Depends(require_seller_or_superadmin),
 ) -> MessageResponse:
-    """Seller deletes only their own product (or SuperAdmin)."""
+    """Seller deletes only their own product (or SuperAdmin) if it has no orders."""
     product = await db.get(Product, product_id)
     if product is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
@@ -259,6 +274,22 @@ async def delete_product(
             detail="You can only delete your own products",
         )
 
-    await db.delete(product)
-    await db.commit()
+    has_orders = await db.scalar(
+        select(OrderItem.id).where(OrderItem.product_id == product_id).limit(1)
+    )
+    if has_orders is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete a product that has existing orders; deactivate it instead",
+        )
+
+    try:
+        await db.delete(product)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete product because it is referenced by existing records",
+        ) from exc
     return MessageResponse(detail="Product deleted")
