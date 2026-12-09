@@ -30,9 +30,13 @@ async def _collect_descendant_category_ids(db: AsyncSession, root_category_id: i
         children_map.setdefault(pid, []).append(cid)
 
     ids: List[int] = []
+    visited: set[int] = set()
     stack = [root_category_id]
     while stack:
         current = stack.pop()
+        if current in visited:
+            continue
+        visited.add(current)
         ids.append(current)
         stack.extend(children_map.get(current, []))
     return ids

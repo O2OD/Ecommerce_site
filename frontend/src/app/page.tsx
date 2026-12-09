@@ -32,13 +32,16 @@ function HomeStorefrontContent() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [sortBy, setSortBy] = useState<"newest" | "price_asc" | "price_desc" | "rating">("newest");
   const [inStockOnly, setInStockOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  const loadProducts = useCallback(async () => {
+  const loadProducts = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
+    setLoadError(false);
     try {
       const params: Record<string, string | number | boolean> = {
         sort_by: sortBy,
@@ -49,13 +52,19 @@ function HomeStorefrontContent() {
       if (effectiveSearch) params.search = effectiveSearch;
       if (inStockOnly) params.in_stock = true;
 
-      const res = await api.get<PaginatedResponse<Product>>("/products", { params });
+      const res = await api.get<PaginatedResponse<Product>>("/products", {
+        params,
+        signal,
+      });
       setProducts(res.data.items);
       setTotalPages(res.data.pages);
     } catch {
+      if (signal.aborted) return;
       setProducts([]);
+      setTotalPages(1);
+      setLoadError(true);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [categoryIdParam, effectiveSearch, sortBy, inStockOnly, page]);
 
@@ -64,8 +73,10 @@ function HomeStorefrontContent() {
   }, [categoryIdParam, effectiveSearch, sortBy, inStockOnly]);
 
   useEffect(() => {
-    void loadProducts();
-  }, [loadProducts]);
+    const controller = new AbortController();
+    void loadProducts(controller.signal);
+    return () => controller.abort();
+  }, [loadProducts, refreshKey]);
 
   const flatCategories = categories.flatMap((root) => [root, ...root.children]);
 
@@ -187,6 +198,19 @@ function HomeStorefrontContent() {
       {/* Product Grid */}
       {loading ? (
         <ProductGridSkeleton count={10} />
+      ) : loadError ? (
+        <div className="rounded-3xl border border-amber-200 bg-white p-10 text-center shadow-sm">
+          <p className="text-sm font-semibold text-[#1F2026]">
+            {t(lang, "catalogLoadError")}
+          </p>
+          <button
+            type="button"
+            onClick={() => setRefreshKey((current) => current + 1)}
+            className="mt-4 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-hover"
+          >
+            {t(lang, "retry")}
+          </button>
+        </div>
       ) : products.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-gray-300 bg-white p-12 text-center">
           <p className="text-sm font-semibold text-[#7E818C]">

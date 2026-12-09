@@ -1,6 +1,7 @@
 "use client";
 
 import { Package } from "lucide-react";
+import { useState } from "react";
 
 import { resolveMediaUrl } from "@/lib/api";
 
@@ -12,13 +13,15 @@ interface ProductImageProps {
 
 export function ProductImage({ src, alt, className = "" }: ProductImageProps) {
   const resolved = resolveMediaUrl(src);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  if (resolved) {
+  if (resolved && resolved !== failedSrc) {
     return (
       <img
         src={resolved}
         alt={alt}
         loading="lazy"
+        onError={() => setFailedSrc(resolved)}
         className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${className}`}
       />
     );

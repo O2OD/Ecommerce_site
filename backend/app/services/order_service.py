@@ -45,6 +45,7 @@ async def checkout_cart(
         select(CartItem)
         .where(CartItem.user_id == customer.id)
         .order_by(CartItem.id)
+        .with_for_update()
     )
     cart_items = list((await db.execute(cart_stmt)).scalars().all())
     if not cart_items:
@@ -163,6 +164,7 @@ async def update_order_status(
             selectinload(Order.customer),
             selectinload(Order.seller),
         )
+        .with_for_update()
     )
     order = (await db.execute(stmt)).scalar_one_or_none()
     if order is None:

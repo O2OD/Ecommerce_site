@@ -55,6 +55,7 @@ export function Header() {
   const [searchResults, setSearchResults] = useState<Product[]>([]);
   const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
 
   const catalogRef = useRef<HTMLDivElement | null>(null);
   const notifRef = useRef<HTMLDivElement | null>(null);
@@ -106,6 +107,8 @@ export function Header() {
 
   useEffect(() => {
     const q = searchTerm.trim();
+    const controller = new AbortController();
+    let active = true;
     const timer = setTimeout(() => {
       if (pathname === "/") {
         setSearchQuery(q);
@@ -113,19 +116,35 @@ export function Header() {
       if (!q) {
         setSearchResults([]);
         setSearching(false);
+        setSearchError(false);
         return;
       }
       setSearching(true);
+      setSearchError(false);
       void api
         .get<PaginatedResponse<Product>>("/products", {
           params: { search: q, page: 1, page_size: 6 },
+          signal: controller.signal,
         })
-        .then((res) => setSearchResults(res.data.items))
-        .catch(() => setSearchResults([]))
-        .finally(() => setSearching(false));
+        .then((res) => {
+          if (active) setSearchResults(res.data.items);
+        })
+        .catch(() => {
+          if (active && !controller.signal.aborted) {
+            setSearchResults([]);
+            setSearchError(true);
+          }
+        })
+        .finally(() => {
+          if (active) setSearching(false);
+        });
     }, 200);
 
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [searchTerm, pathname, setSearchQuery]);
 
   const activeParentCategory =
@@ -411,6 +430,10 @@ export function Header() {
               {searching ? (
                 <div className="p-4 text-center text-xs text-[#7E818C]">
                   Qidirilmoqda...
+                </div>
+              ) : searchError ? (
+                <div className="p-4 text-center text-xs text-[#7E818C]">
+                  {t(lang, "actionFailed")}
                 </div>
               ) : searchResults.length === 0 ? (
                 <div className="p-4 text-center text-xs text-[#7E818C]">

@@ -168,13 +168,19 @@ export default function ProductDetailPage() {
             {/* Rating & Seller */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7E818C]">
               <div className="flex items-center gap-1.5">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                <span className="font-bold text-[#1F2026]">
-                  {product.rating_avg > 0 ? product.rating_avg.toFixed(1) : "5.0"}
-                </span>
-                <span>
-                  ({product.reviews_count} {t(lang, "reviews")})
-                </span>
+                {product.reviews_count > 0 ? (
+                  <>
+                    <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                    <span className="font-bold text-[#1F2026]">
+                      {product.rating_avg.toFixed(1)}
+                    </span>
+                    <span>
+                      ({product.reviews_count} {t(lang, "reviews")})
+                    </span>
+                  </>
+                ) : (
+                  <span>{t(lang, "noRating")}</span>
+                )}
               </div>
 
               {product.seller && (

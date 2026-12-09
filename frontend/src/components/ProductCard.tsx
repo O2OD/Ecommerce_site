@@ -21,6 +21,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const addToCart = useAppStore((s) => s.addToCart);
   const updateCartQty = useAppStore((s) => s.updateCartQty);
   const toggleWishlist = useAppStore((s) => s.toggleWishlist);
+  const addToast = useAppStore((s) => s.addToast);
 
   const [busy, setBusy] = useState(false);
 
@@ -42,6 +43,8 @@ export function ProductCard({ product }: ProductCardProps) {
     setBusy(true);
     try {
       await addToCart(product.id, 1);
+    } catch {
+      addToast({ title: t(lang, "actionError"), message: t(lang, "actionFailed") });
     } finally {
       setBusy(false);
     }
@@ -54,6 +57,8 @@ export function ProductCard({ product }: ProductCardProps) {
     setBusy(true);
     try {
       await updateCartQty(product.id, nextQty);
+    } catch {
+      addToast({ title: t(lang, "actionError"), message: t(lang, "actionFailed") });
     } finally {
       setBusy(false);
     }
@@ -62,17 +67,24 @@ export function ProductCard({ product }: ProductCardProps) {
   const handleWishlist = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    await toggleWishlist(product.id);
+    if (busy) return;
+    setBusy(true);
+    try {
+      await toggleWishlist(product.id);
+    } catch {
+      addToast({ title: t(lang, "actionError"), message: t(lang, "actionFailed") });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <Link
-      href={`/products/${product.id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
-    >
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg">
       {/* Image Container */}
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-surface-muted">
-        <ProductImage src={product.images?.[0]} alt={title} />
+        <Link href={`/products/${product.id}`} className="block h-full w-full">
+          <ProductImage src={product.images?.[0]} alt={title} />
+        </Link>
 
         {/* Discount badge */}
         {discountPct && (
@@ -85,8 +97,10 @@ export function ProductCard({ product }: ProductCardProps) {
         <button
           type="button"
           onClick={handleWishlist}
+          disabled={busy}
+          aria-pressed={isWishlisted}
           aria-label={t(lang, "favorites")}
-          className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-gray-600 shadow-sm backdrop-blur transition hover:scale-110 hover:text-brand"
+          className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-gray-600 shadow-sm backdrop-blur transition hover:scale-110 hover:text-brand disabled:cursor-wait disabled:opacity-60"
         >
           <Heart
             className={`h-4 w-4 ${isWishlisted ? "fill-brand text-brand" : ""}`}
@@ -104,19 +118,27 @@ export function ProductCard({ product }: ProductCardProps) {
       {/* Card Body */}
       <div className="flex flex-1 flex-col justify-between p-3">
         <div>
-          <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-[#1F2026] group-hover:text-brand">
-            {title}
-          </h3>
+          <Link href={`/products/${product.id}`} className="block hover:text-brand">
+            <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-[#1F2026] group-hover:text-brand">
+              {title}
+            </h3>
+          </Link>
 
           {/* Rating & Reviews */}
           <div className="mt-1.5 flex items-center gap-1 text-xs text-[#7E818C]">
-            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-            <span className="font-semibold text-[#1F2026]">
-              {product.rating_avg > 0 ? product.rating_avg.toFixed(1) : "5.0"}
-            </span>
-            <span>
-              ({product.reviews_count} {t(lang, "reviews")})
-            </span>
+            {product.reviews_count > 0 ? (
+              <>
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                <span className="font-semibold text-[#1F2026]">
+                  {product.rating_avg.toFixed(1)}
+                </span>
+                <span>
+                  ({product.reviews_count} {t(lang, "reviews")})
+                </span>
+              </>
+            ) : (
+              <span>{t(lang, "noRating")}</span>
+            )}
           </div>
 
           {/* Seller badge */}
@@ -181,6 +203,6 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }

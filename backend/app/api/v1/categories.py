@@ -16,6 +16,26 @@ from app.schemas.common import MessageResponse
 router = APIRouter(prefix="/categories", tags=["Categories"])
 
 
+async def _collect_category_subtree_ids(
+    db: AsyncSession, root_category_id: int
+) -> set[int]:
+    """Return a category and all descendants, even if legacy data contains a cycle."""
+    rows = (await db.execute(select(Category.id, Category.parent_id))).all()
+    children_map: Dict[int | None, List[int]] = {}
+    for category_id, parent_id in rows:
+        children_map.setdefault(parent_id, []).append(category_id)
+
+    subtree_ids: set[int] = set()
+    pending = [root_category_id]
+    while pending:
+        current_id = pending.pop()
+        if current_id in subtree_ids:
+            continue
+        subtree_ids.add(current_id)
+        pending.extend(children_map.get(current_id, []))
+    return subtree_ids
+
+
 @router.get("", response_model=List[CategoryTreeOut])
 async def get_category_tree(
     include_inactive: bool = Query(default=False),
@@ -124,10 +144,11 @@ async def update_category(
             )
 
     if "parent_id" in data and data["parent_id"] is not None:
-        if data["parent_id"] == category_id:
+        subtree_ids = await _collect_category_subtree_ids(db, category_id)
+        if data["parent_id"] in subtree_ids:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Category cannot be its own parent",
+                detail="Category cannot be moved under itself or one of its sub-categories",
             )
         parent = await db.get(Category, data["parent_id"])
         if parent is None:
@@ -155,17 +176,7 @@ async def delete_category(
     if category is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
 
-    all_cats = (await db.execute(select(Category.id, Category.parent_id))).all()
-    children_map: Dict[int | None, List[int]] = {}
-    for cid, pid in all_cats:
-        children_map.setdefault(pid, []).append(cid)
-
-    tree_ids: List[int] = []
-    stack = [category_id]
-    while stack:
-        current = stack.pop()
-        tree_ids.append(current)
-        stack.extend(children_map.get(current, []))
+    tree_ids = await _collect_category_subtree_ids(db, category_id)
 
     in_use = await db.scalar(
         select(Product.id).where(Product.category_id.in_(tree_ids)).limit(1)
