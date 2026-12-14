@@ -145,8 +145,15 @@ export function SellerProductsTab() {
         message: `${res.data.urls.length} ta rasm WebP formatda saqlandi.`,
       });
     } catch (err: unknown) {
-      const maybeErr = err as { response?: { data?: { detail?: string } } };
-      setError(maybeErr.response?.data?.detail || "Image upload failed");
+      const maybeErr = err as {
+        response?: { data?: { detail?: string } };
+        message?: string;
+      };
+      setError(
+        maybeErr.response?.data?.detail ||
+          maybeErr.message ||
+          "Rasmni yuklab bo'lmadi"
+      );
     } finally {
       setUploading(false);
     }

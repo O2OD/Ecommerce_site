@@ -6,6 +6,7 @@ import {
   MessageCircle,
   Package,
   Phone,
+  Search,
   Send,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -33,6 +34,7 @@ export function SellerChatTab() {
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [roomSearch, setRoomSearch] = useState("");
   const wsRef = useRef<WebSocket | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -153,6 +155,13 @@ export function SellerChatTab() {
 
   const selectedRoom = rooms.find((r) => r.id === selectedRoomId) || null;
   const totalUnread = rooms.reduce((acc, r) => acc + (r.unread_count || 0), 0);
+  const filteredRooms = rooms.filter((r) => {
+    const q = roomSearch.trim().toLowerCase();
+    if (!q) return true;
+    const name = (r.customer?.full_name || "").toLowerCase();
+    const phone = (r.customer?.phone || "").toLowerCase();
+    return name.includes(q) || phone.includes(q);
+  });
 
   return (
     <div className="grid h-[76vh] min-h-[500px] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm md:grid-cols-12">
@@ -176,14 +185,27 @@ export function SellerChatTab() {
           </span>
         </div>
 
+        <div className="border-b border-gray-100 px-3 py-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              value={roomSearch}
+              onChange={(e) => setRoomSearch(e.target.value)}
+              placeholder="Ism yoki telefon..."
+              className="h-9 w-full rounded-xl bg-surface-muted pl-8 pr-3 text-xs outline-none focus:ring-2 focus:ring-brand/20"
+            />
+          </div>
+        </div>
+
         <div className="flex-1 divide-y divide-gray-100 overflow-y-auto">
-          {rooms.length === 0 ? (
+          {filteredRooms.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center p-8 text-center text-xs text-gray-400">
               <MessageCircle className="mb-2 h-8 w-8 text-gray-300" />
               Hozircha mijozlardan xabarlar yo&apos;q.
             </div>
           ) : (
-            rooms.map((room) => {
+            filteredRooms.map((room) => {
               const customer = room.customer;
               const active = room.id === selectedRoomId;
               const hasUnread = (room.unread_count || 0) > 0;

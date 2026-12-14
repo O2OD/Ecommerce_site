@@ -1,8 +1,9 @@
 "use client";
 
-import { Globe, ImagePlus, MapPin, Save, Share2, Trash2 } from "lucide-react";
+import { ChevronDown, Globe, ImagePlus, MapPin, Save, Share2, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { AccountProfileCard } from "@/components/AccountProfileCard";
 import { BrandLogo } from "@/components/BrandLogo";
 import { api } from "@/lib/api";
 import { SiteSettings } from "@/lib/types";
@@ -30,6 +31,7 @@ export function AdminSettingsTab() {
   const [loading, setLoading] = useState(true);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showAdminAccount, setShowAdminAccount] = useState(false);
 
   useEffect(() => {
     api
@@ -85,10 +87,17 @@ export function AdminSettingsTab() {
           message: "Saqlash tugmasini bosib tasdiqlang.",
         });
       }
-    } catch {
+    } catch (err: unknown) {
+      const maybeErr = err as {
+        response?: { data?: { detail?: string } };
+        message?: string;
+      };
       addToast({
-        title: "Xatolik",
-        message: "Logotip rasmini yuklab bo'lmadi.",
+        title: "Yuklashda xatolik",
+        message:
+          maybeErr.response?.data?.detail ||
+          maybeErr.message ||
+          "Logotip rasmini yuklab bo'lmadi.",
       });
     } finally {
       setUploadingLogo(false);
@@ -136,6 +145,7 @@ export function AdminSettingsTab() {
   }
 
   return (
+    <div className="space-y-6">
     <form onSubmit={handleSave} className="max-w-3xl space-y-6">
       {/* Brand, Logo & Hero Customization */}
       <div className="space-y-4 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
@@ -370,5 +380,25 @@ export function AdminSettingsTab() {
         </button>
       </div>
     </form>
+
+    <div className="max-w-3xl">
+      <button
+        type="button"
+        onClick={() => setShowAdminAccount((v) => !v)}
+        className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs font-bold text-[#18201E] shadow-sm hover:border-brand hover:text-brand"
+      >
+        <ChevronDown
+          className={`h-4 w-4 transition ${showAdminAccount ? "rotate-180" : ""}`}
+        />
+        <span>Admin ismi va parolini o&apos;zgartirish</span>
+      </button>
+
+      {showAdminAccount && (
+        <div className="mt-4">
+          <AccountProfileCard />
+        </div>
+      )}
+    </div>
+    </div>
   );
 }

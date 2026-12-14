@@ -27,18 +27,16 @@ export function registerTokenBridge(bridge: TokenStoreAccess) {
 
 export const api = axios.create({
   baseURL: `${API_BASE_URL}/api/v1`,
-  headers: {
-    "Content-Type": "application/json",
-  },
+  timeout: 30000,
 });
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = tokenBridge?.getAccessToken();
   if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+    config.headers.set("Authorization", `Bearer ${token}`);
   }
   if (config.data instanceof FormData) {
-    delete config.headers["Content-Type"];
+    config.headers.delete("Content-Type");
   }
   return config;
 });
@@ -82,7 +80,7 @@ api.interceptors.response.use(
 
       const newToken = await refreshPromise;
       if (newToken) {
-        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        originalRequest.headers.set("Authorization", `Bearer ${newToken}`);
         return api(originalRequest);
       }
     }

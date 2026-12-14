@@ -114,9 +114,9 @@ async def send_chat_message(
         db,
         user_id=recipient_id,
         notif_type="CHAT_MESSAGE",
-        title="New Chat Message",
+        title="Yangi xabar",
         message=f"{sender.full_name}: {cleaned[:100]}",
-        data={"room_id": room.id, "sender_id": sender.id},
+        data={"room_id": room.id, "sender_id": sender.id, "sender_name": sender.full_name},
         commit=True,
     )
     return msg

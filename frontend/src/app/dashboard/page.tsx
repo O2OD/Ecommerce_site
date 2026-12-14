@@ -9,14 +9,12 @@ import {
   Package,
   Settings,
   ShoppingCart,
-  UserCog,
   Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AccountProfileCard } from "@/components/AccountProfileCard";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AdminAnalyticsTab } from "@/components/dashboard/AdminAnalyticsTab";
 import { AdminCategoriesTab } from "@/components/dashboard/AdminCategoriesTab";
@@ -36,7 +34,6 @@ type DashboardTab =
   | "chat"
   | "analytics"
   | "settings"
-  | "account"
   | "sellers";
 
 export default function DashboardPage() {
@@ -134,13 +131,8 @@ export default function DashboardPage() {
         },
         {
           id: "settings",
-          label: "Sayt va logotip",
+          label: "Sayt sozlamalari",
           icon: <Settings className="h-4 w-4" />,
-        },
-        {
-          id: "account",
-          label: "Akkaunt / Parol",
-          icon: <UserCog className="h-4 w-4" />,
         },
         {
           id: "sellers",
@@ -148,13 +140,7 @@ export default function DashboardPage() {
           icon: <Users className="h-4 w-4" />,
         },
       ]
-    : [
-        {
-          id: "account",
-          label: "Akkaunt / Parol",
-          icon: <UserCog className="h-4 w-4" />,
-        },
-      ];
+    : [];
 
   const renderNavBtn = (item: {
     id: DashboardTab;
@@ -223,12 +209,16 @@ export default function DashboardPage() {
             {primaryNav.map(renderNavBtn)}
           </nav>
 
-          <p className="mb-1.5 mt-5 hidden px-3 text-[10px] font-bold uppercase tracking-wider text-[#7E818C] md:block">
-            Boshqaruv
-          </p>
-          <nav className="mt-1 flex gap-1 overflow-x-auto border-t border-gray-100 pt-2 md:mt-0 md:flex-col md:border-t-0 md:pt-0">
-            {managementNav.map(renderNavBtn)}
-          </nav>
+          {managementNav.length > 0 && (
+            <>
+              <p className="mb-1.5 mt-5 hidden px-3 text-[10px] font-bold uppercase tracking-wider text-[#7E818C] md:block">
+                Boshqaruv
+              </p>
+              <nav className="mt-1 flex gap-1 overflow-x-auto border-t border-gray-100 pt-2 md:mt-0 md:flex-col md:border-t-0 md:pt-0">
+                {managementNav.map(renderNavBtn)}
+              </nav>
+            </>
+          )}
         </div>
 
         <div className="hidden space-y-2 border-t border-gray-100 p-4 md:block">
@@ -283,7 +273,6 @@ export default function DashboardPage() {
           <AdminCategoriesTab canManageExisting={isSuperAdmin} />
         )}
         {activeTab === "chat" && <SellerChatTab />}
-        {activeTab === "account" && <AccountProfileCard />}
         {isSuperAdmin && activeTab === "analytics" && <AdminAnalyticsTab />}
         {isSuperAdmin && activeTab === "sellers" && <AdminSellersTab />}
         {isSuperAdmin && activeTab === "settings" && <AdminSettingsTab />}

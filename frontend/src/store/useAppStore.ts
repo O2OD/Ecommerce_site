@@ -24,6 +24,8 @@ export interface ToastMessage {
   type?: string;
   orderId?: number;
   productIds?: number[];
+  roomId?: number;
+  senderName?: string;
 }
 
 interface AppState {
@@ -280,13 +282,22 @@ export const useAppStore = create<AppState>()(
             notifications: exists ? state.notifications : [notif, ...state.notifications],
           };
         });
-        const data = notif.data as { order_id?: number; product_ids?: number[] } | undefined;
+        const data = notif.data as
+          | {
+              order_id?: number;
+              product_ids?: number[];
+              room_id?: number;
+              sender_name?: string;
+            }
+          | undefined;
         get().addToast({
           title: notif.title,
           message: notif.message,
           type: notif.type,
           orderId: data?.order_id,
           productIds: data?.product_ids,
+          roomId: data?.room_id,
+          senderName: data?.sender_name,
         });
       },
 

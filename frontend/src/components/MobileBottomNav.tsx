@@ -14,9 +14,13 @@ export function MobileBottomNav() {
   const user = useAppStore((s) => s.user);
   const cart = useAppStore((s) => s.cart);
   const wishlistIds = useAppStore((s) => s.wishlistIds);
+  const notifications = useAppStore((s) => s.notifications);
   const setAuthModalOpen = useAppStore((s) => s.setAuthModalOpen);
 
   const cartCount = cart?.total_items ?? 0;
+  const unreadChatCount = notifications.filter(
+    (n) => !n.is_read && n.type === "CHAT_MESSAGE"
+  ).length;
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-gray-200 bg-white/95 px-2 backdrop-blur md:hidden">
@@ -73,12 +77,17 @@ export function MobileBottomNav() {
       )}
 
       <Link
-        href="/chat"
-        className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${
+        href={user && user.role !== "CUSTOMER" ? "/dashboard" : "/chat"}
+        className={`relative flex flex-col items-center gap-0.5 text-[10px] font-semibold ${
           pathname === "/chat" ? "text-brand" : "text-gray-500"
         }`}
       >
         <MessageCircle className="h-5 w-5" />
+        {unreadChatCount > 0 && (
+          <span className="absolute -right-2 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#0095F6] px-1 text-[9px] font-bold text-white">
+            {unreadChatCount}
+          </span>
+        )}
         <span>Chat</span>
       </Link>
 

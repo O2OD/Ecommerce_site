@@ -2,12 +2,12 @@
 
 import {
   Bell,
-  ChevronDown,
   ChevronRight,
   Globe,
   Heart,
   LayoutGrid,
-  MapPin,
+  MessageCircle,
+  Phone,
   Search,
   ShieldCheck,
   ShoppingBag,
@@ -24,7 +24,6 @@ import { ProductImage } from "@/components/ProductImage";
 import { api } from "@/lib/api";
 import { formatPrice, pickLocalized, t } from "@/lib/i18n";
 import { Lang, PaginatedResponse, Product } from "@/lib/types";
-import { getActiveRegions } from "@/lib/uzbekistan";
 import { useAppStore } from "@/store/useAppStore";
 
 export function Header() {
@@ -32,8 +31,6 @@ export function Header() {
   const pathname = usePathname();
   const lang = useAppStore((s) => s.lang);
   const setLang = useAppStore((s) => s.setLang);
-  const city = useAppStore((s) => s.city);
-  const setCity = useAppStore((s) => s.setCity);
   const user = useAppStore((s) => s.user);
   const categories = useAppStore((s) => s.categories);
   const siteSettings = useAppStore((s) => s.siteSettings);
@@ -51,7 +48,6 @@ export function Header() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [hoveredCatId, setHoveredCatId] = useState<number | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [cityOpen, setCityOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState<Product[]>([]);
   const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
@@ -60,16 +56,15 @@ export function Header() {
 
   const catalogRef = useRef<HTMLDivElement | null>(null);
   const notifRef = useRef<HTMLDivElement | null>(null);
-  const cityRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLDivElement | null>(null);
 
-  const activeRegions = getActiveRegions(
-    siteSettings?.extra_links?.active_regions
-  );
   const brandName =
     siteSettings?.extra_links?.brand_name?.trim() || t(lang, "brandName");
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const unreadChatCount = notifications.filter(
+    (n) => !n.is_read && n.type === "CHAT_MESSAGE"
+  ).length;
   const cartCount = cart?.total_items ?? 0;
 
   useEffect(() => {
@@ -86,9 +81,6 @@ export function Header() {
       }
       if (notifRef.current && !notifRef.current.contains(target)) {
         setNotifOpen(false);
-      }
-      if (cityRef.current && !cityRef.current.contains(target)) {
-        setCityOpen(false);
       }
       if (searchRef.current && !searchRef.current.contains(target)) {
         setSearchDropdownOpen(false);
@@ -165,42 +157,21 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/95 backdrop-blur">
       {/* Top Utility Bar */}
       <div className="border-b border-gray-100 bg-[#F4F5F5] text-xs text-[#4D5059]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-1.5">
-          {/* City Selector */}
-          <div className="relative" ref={cityRef}>
-            <button
-              type="button"
-              onClick={() => setCityOpen((v) => !v)}
-              className="flex items-center gap-1.5 font-medium hover:text-brand"
-            >
-              <MapPin className="h-3.5 w-3.5 text-brand" />
-              <span className="hidden sm:inline">{t(lang, "cityLabel")}</span>
-              <span className="font-semibold text-[#1F2026] underline decoration-dashed underline-offset-4">
-                {city}
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-1.5">
+          {/* Store contact / order note */}
+          <div className="flex min-w-0 items-center gap-2">
+            {siteSettings?.support_phone ? (
+              <a
+                href={`tel:${siteSettings.support_phone}`}
+                className="flex items-center gap-1.5 font-semibold text-[#18201E] hover:text-brand"
+              >
+                <Phone className="h-3.5 w-3.5 shrink-0 text-brand" />
+                <span className="truncate">{siteSettings.support_phone}</span>
+              </a>
+            ) : (
+              <span className="hidden truncate text-[11px] font-medium text-[#4D5059] sm:inline">
+                Buyurtma va savollar uchun chat va aloqa
               </span>
-              <ChevronDown className="h-3 w-3" />
-            </button>
-
-            {cityOpen && (
-              <div className="absolute left-0 top-7 z-50 max-h-80 w-52 overflow-y-auto rounded-2xl border border-gray-100 bg-white p-1.5 shadow-xl">
-                {activeRegions.map((c) => (
-                  <button
-                    key={c.name}
-                    type="button"
-                    onClick={() => {
-                      setCity(c.name);
-                      setCityOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
-                      city === c.name
-                        ? "bg-brand-soft font-semibold text-brand"
-                        : "hover:bg-gray-50"
-                    }`}
-                  >
-                    <span>{c.name}</span>
-                  </button>
-                ))}
-              </div>
             )}
           </div>
 
@@ -269,7 +240,7 @@ export function Header() {
       </div>
 
       {/* Main Header Bar */}
-      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 md:gap-4">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:flex-nowrap sm:py-3 md:gap-4">
         {/* Brand Logo */}
         <Link
           href="/"
@@ -385,7 +356,7 @@ export function Header() {
         </div>
 
         {/* Smart Live Search Bar */}
-        <div ref={searchRef} className="relative min-w-0 flex-1">
+        <div ref={searchRef} className="relative order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
           <form onSubmit={handleSearch} className="relative">
             <input
               type="text"
@@ -475,6 +446,31 @@ export function Header() {
 
         {/* Right Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Direct Messages / Instagram-style DM Button */}
+          <button
+            type="button"
+            onClick={() => {
+              if (!user) {
+                setAuthModalOpen(true);
+                return;
+              }
+              if (user.role !== "CUSTOMER") {
+                router.push("/dashboard");
+              } else {
+                router.push("/chat");
+              }
+            }}
+            aria-label={t(lang, "myChats")}
+            className="relative flex h-10 w-10 items-center justify-center rounded-xl text-[#18201E] transition hover:bg-gray-100"
+          >
+            <MessageCircle className="h-5 w-5" />
+            {unreadChatCount > 0 && (
+              <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#0095F6] px-1 text-[10px] font-extrabold text-white">
+                {unreadChatCount}
+              </span>
+            )}
+          </button>
+
           {/* Notifications Bell */}
           <div className="relative" ref={notifRef}>
             <button

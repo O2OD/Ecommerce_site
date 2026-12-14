@@ -12,11 +12,14 @@ from app.core.config import settings
 
 ALLOWED_IMAGE_TYPES = {
     "image/jpeg",
+    "image/pjpeg",
     "image/jpg",
     "image/png",
+    "image/x-png",
     "image/webp",
     "image/gif",
     "image/bmp",
+    "application/octet-stream",
 }
 
 
@@ -41,7 +44,7 @@ def _process_and_save_webp(raw_bytes: bytes, target_dir: Path) -> str:
                 output_path,
                 format="WEBP",
                 quality=settings.WEBP_QUALITY,
-                method=6,
+                method=4,
             )
             return filename
     except (UnidentifiedImageError, OSError) as exc:
