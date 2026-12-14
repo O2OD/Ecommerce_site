@@ -9,6 +9,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.core.config import settings
 
+
 ALLOWED_IMAGE_TYPES = {
     "image/jpeg",
     "image/jpg",

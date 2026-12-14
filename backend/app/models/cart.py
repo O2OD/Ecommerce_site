@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 
+
 class CartItem(Base):
     """Persistent shopping cart item linked to a user and product."""
 
