@@ -29,7 +29,7 @@ export function ProductImage({ src, alt, className = "" }: ProductImageProps) {
 
   return (
     <div
-      className={`flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#F4EEFF] via-[#FAF7FF] to-[#EFE6FF] text-brand/60 transition-transform duration-300 group-hover:scale-105 ${className}`}
+      className={`flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#F0FDF9] via-[#FAF8F5] to-[#E6F4F1] text-brand/60 transition-transform duration-300 group-hover:scale-105 ${className}`}
     >
       <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/80 shadow-sm">
         <Package className="h-8 w-8 text-brand" />

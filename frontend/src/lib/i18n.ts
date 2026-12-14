@@ -17,7 +17,7 @@ export function formatPrice(value: string | number, lang: Lang): string {
 
 export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
   uz: {
-    brandName: "QurtMarket",
+    brandName: "MyQurt",
     cityLabel: "Hudud:",
     followUs: "Bizni kuzating:",
     catalog: "Katalog",
@@ -102,7 +102,7 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     selectCity: "Shaharni tanlang",
   },
   ru: {
-    brandName: "QurtMarket",
+    brandName: "MyQurt",
     cityLabel: "Регион:",
     followUs: "Мы в соцсетях:",
     catalog: "Каталог",
@@ -187,7 +187,7 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     selectCity: "Выберите город",
   },
   en: {
-    brandName: "QurtMarket",
+    brandName: "MyQurt",
     cityLabel: "Region:",
     followUs: "Follow us:",
     catalog: "Catalog",

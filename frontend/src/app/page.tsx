@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, Sparkles, Tag } from "lucide-react";
+import { ArrowRight, CheckCircle2, MessageCircle, ShieldCheck, Sparkles, Tag } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
@@ -15,6 +16,7 @@ function HomeStorefrontContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const lang = useAppStore((s) => s.lang);
+  const user = useAppStore((s) => s.user);
   const categories = useAppStore((s) => s.categories);
   const siteSettings = useAppStore((s) => s.siteSettings);
   const searchQuery = useAppStore((s) => s.searchQuery);
@@ -84,25 +86,42 @@ function HomeStorefrontContent() {
     <div className="mx-auto max-w-7xl px-4 py-5">
       {/* Hero Banner */}
       {!effectiveSearch && !categoryIdParam && (
-        <section className="relative mb-7 overflow-hidden rounded-3xl bg-gradient-to-r from-[#7000FF] via-[#8A2BE2] to-[#5B00D6] p-6 text-white shadow-lg sm:p-10">
-          <div className="relative z-10 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              {siteSettings?.extra_links?.hero_badge?.trim() || t(lang, "heroBadge")}
-            </span>
-            <h1 className="mt-3 text-2xl font-extrabold leading-tight sm:text-4xl">
-              {siteSettings?.extra_links?.hero_title?.trim() || t(lang, "heroTitle")}
-            </h1>
-            <p className="mt-2.5 text-sm text-white/85 sm:text-base">
-              {siteSettings?.extra_links?.hero_subtitle?.trim() || t(lang, "heroSubtitle")}
-            </p>
-            <a
-              href="#catalog-grid"
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-brand shadow-md transition hover:bg-brand-soft"
-            >
-              <span>{t(lang, "heroCta")}</span>
-              <ArrowRight className="h-4 w-4" />
-            </a>
+        <section className="relative mb-7 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F766E] via-[#0D9488] to-[#134E4A] p-6 text-white shadow-lg sm:p-10">
+          <div className="relative z-10 grid items-center gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-8">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                {siteSettings?.extra_links?.hero_badge?.trim() || t(lang, "heroBadge")}
+              </span>
+              <h1 className="mt-3 text-2xl font-extrabold leading-tight sm:text-4xl">
+                {siteSettings?.extra_links?.hero_title?.trim() || t(lang, "heroTitle")}
+              </h1>
+              <p className="mt-2.5 max-w-xl text-sm text-white/85 sm:text-base">
+                {siteSettings?.extra_links?.hero_subtitle?.trim() || t(lang, "heroSubtitle")}
+              </p>
+              <a
+                href="#catalog-grid"
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-extrabold text-[#134E4A] shadow-md transition hover:bg-amber-300"
+              >
+                <span>{t(lang, "heroCta")}</span>
+                <ArrowRight className="h-4 w-4" />
+              </a>
+            </div>
+
+            <div className="hidden gap-2.5 lg:col-span-4 lg:grid">
+              <div className="flex items-center gap-3 rounded-2xl bg-white/10 p-3.5 backdrop-blur">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-amber-300" />
+                <span className="text-xs font-semibold">Tabiiy va saralangan mahsulotlar</span>
+              </div>
+              <div className="flex items-center gap-3 rounded-2xl bg-white/10 p-3.5 backdrop-blur">
+                <MessageCircle className="h-5 w-5 shrink-0 text-amber-300" />
+                <span className="text-xs font-semibold">Sotuvchi bilan to&apos;g&apos;ridan-to&apos;g&apos;ri chat</span>
+              </div>
+              <div className="flex items-center gap-3 rounded-2xl bg-white/10 p-3.5 backdrop-blur">
+                <ShieldCheck className="h-5 w-5 shrink-0 text-amber-300" />
+                <span className="text-xs font-semibold">Tasdiqlangan xaridorlar bahosi</span>
+              </div>
+            </div>
           </div>
           <div className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
           <div className="pointer-events-none absolute -bottom-16 right-24 h-48 w-48 rounded-full bg-amber-300/20 blur-2xl" />
@@ -214,18 +233,31 @@ function HomeStorefrontContent() {
       ) : products.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-gray-300 bg-white p-12 text-center">
           <p className="text-sm font-semibold text-[#7E818C]">
-            {t(lang, "noProductsFound")}
+            {effectiveSearch || categoryIdParam
+              ? t(lang, "noProductsFound")
+              : "Hozircha mahsulotlar qo'shilmagan."}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery("");
-              router.push("/");
-            }}
-            className="mt-4 rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
-          >
-            {t(lang, "resetFilters")}
-          </button>
+          {(effectiveSearch || categoryIdParam) ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                router.push("/");
+              }}
+              className="mt-4 rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
+            >
+              {t(lang, "resetFilters")}
+            </button>
+          ) : (
+            (user?.role === "SUPERADMIN" || user?.role === "SELLER") && (
+              <Link
+                href="/dashboard"
+                className="mt-4 inline-flex rounded-xl bg-brand px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-hover"
+              >
+                Paneldan mahsulot qo&apos;shish
+              </Link>
+            )
+          )}
         </div>
       ) : (
         <>

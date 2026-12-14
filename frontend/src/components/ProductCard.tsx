@@ -140,13 +140,6 @@ export function ProductCard({ product }: ProductCardProps) {
               <span>{t(lang, "noRating")}</span>
             )}
           </div>
-
-          {/* Seller badge */}
-          {product.seller?.shop_name && (
-            <p className="mt-1 truncate text-[11px] text-[#7E818C]">
-              {product.seller.shop_name}
-            </p>
-          )}
         </div>
 
         {/* Price & Cart Button */}

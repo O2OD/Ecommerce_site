@@ -3,7 +3,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from app.schemas.common import ORMBase
+from app.schemas.common import LocalizedText, ORMBase
 
 
 class ChatRoomCreate(BaseModel):
@@ -14,11 +14,14 @@ class ChatRoomCreate(BaseModel):
 
 
 class ChatParticipantOut(ORMBase):
-    """Chat participant summary."""
+    """Chat participant summary with contact & location metadata for sellers."""
 
     id: int
     full_name: str
     shop_name: Optional[str] = None
+    phone: Optional[str] = None
+    city: Optional[str] = None
+    district: Optional[str] = None
 
 
 class ChatMessageCreate(BaseModel):
@@ -39,13 +42,17 @@ class ChatMessageOut(ORMBase):
 
 
 class ChatRoomOut(ORMBase):
-    """Chat room summary."""
+    """Chat room summary with unread count, last message preview, and participant info."""
 
     id: int
     customer_id: int
     seller_id: int
     product_id: Optional[int] = None
+    product_title: Optional[LocalizedText] = None
     customer: Optional[ChatParticipantOut] = None
     seller: Optional[ChatParticipantOut] = None
+    last_message: Optional[str] = None
+    last_message_at: Optional[datetime] = None
+    unread_count: int = 0
     created_at: datetime
     updated_at: datetime

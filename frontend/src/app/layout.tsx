@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 
 import { AppInitializer } from "@/components/AppInitializer";
@@ -13,9 +13,16 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "UzMarket — Universal Multi-Vendor Marketplace",
+  title: "MyQurt — Tabiiy mahsulotlar va qulay xaridlar",
   description:
-    "Universal multi-vendor e-commerce platform across all regions of Uzbekistan.",
+    "Samarqandning sara qurtlari va kerakli mahsulotlar — to'g'ridan-to'g'ri buyurtma va jonli chat.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
 };
 
 export default function RootLayout({

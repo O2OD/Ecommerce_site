@@ -481,3 +481,81 @@ async def test_deactivated_seller_product_hidden_from_public_and_cart() -> None:
             current_user=customer,
         )
     assert cart_exc.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_seed_creates_no_default_categories_or_products() -> None:
+    from app.core.config import settings
+    from app.models.category import Category
+    from app.models.product import Product
+    from app.models.settings import SiteSettings
+    from app.models.user import User
+    from app.seed import seed_database
+
+    added_objs = []
+    db = MagicMock()
+    exec_res = MagicMock()
+    exec_res.scalar_one_or_none.return_value = None
+    db.execute = AsyncMock(return_value=exec_res)
+    db.get = AsyncMock(return_value=None)
+    db.add = MagicMock(side_effect=lambda obj: added_objs.append(obj))
+    db.flush = AsyncMock()
+    db.commit = AsyncMock()
+
+    orig_phone = settings.SEED_SUPERADMIN_PHONE
+    orig_pwd = settings.SEED_SUPERADMIN_PASSWORD
+    settings.SEED_SUPERADMIN_PHONE = "+998991112233"
+    settings.SEED_SUPERADMIN_PASSWORD = "StrongPassword123!"
+    try:
+        await seed_database(db)
+    finally:
+        settings.SEED_SUPERADMIN_PHONE = orig_phone
+        settings.SEED_SUPERADMIN_PASSWORD = orig_pwd
+
+    assert not any(isinstance(o, Category) for o in added_objs)
+    assert not any(isinstance(o, Product) for o in added_objs)
+    users = [o for o in added_objs if isinstance(o, User)]
+    assert len(users) == 1
+    assert users[0].role == UserRole.SUPERADMIN
+    assert any(isinstance(o, SiteSettings) for o in added_objs)
+
+
+@pytest.mark.asyncio
+async def test_chat_room_serialization_includes_unread_and_customer_details() -> None:
+    from datetime import datetime, timezone
+    from app.api.v1.chat import _serialize_chat_rooms
+
+    now = datetime.now(timezone.utc)
+    fake_room = SimpleNamespace(
+        id=1,
+        customer_id=10,
+        seller_id=20,
+        product_id=5,
+        product=SimpleNamespace(title={"uz": "Samarqand qurti", "ru": "Курт", "en": "Qurt"}),
+        customer=SimpleNamespace(id=10, full_name="Dilshod", shop_name=None, phone="+998901234567"),
+        seller=SimpleNamespace(id=20, full_name="Admin", shop_name="MyQurt"),
+        created_at=now,
+        updated_at=now,
+    )
+    last_msg = SimpleNamespace(room_id=1, content="Salom, narxi qancha?", created_at=now)
+
+    db = MagicMock()
+    res_unread = MagicMock()
+    res_unread.all.return_value = [(1, 3)]
+    res_last = MagicMock()
+    res_last.scalars.return_value.all.return_value = [last_msg]
+    res_loc = MagicMock()
+    res_loc.all.return_value = [(10, "Samarqand", "Urgut")]
+    db.execute = AsyncMock(side_effect=[res_unread, res_last, res_loc])
+
+    rooms_for_seller = await _serialize_chat_rooms(db, [fake_room], current_user_id=20)
+    assert len(rooms_for_seller) == 1
+    out = rooms_for_seller[0]
+    assert out.unread_count == 3
+    assert out.last_message == "Salom, narxi qancha?"
+    assert out.customer is not None
+    assert out.customer.phone == "+998901234567"
+    assert out.customer.city == "Samarqand"
+    assert out.customer.district == "Urgut"
+    assert out.product_title is not None
+    assert out.product_title.uz == "Samarqand qurti"

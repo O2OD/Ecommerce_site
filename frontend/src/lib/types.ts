@@ -182,6 +182,9 @@ export interface ChatParticipant {
   id: number;
   full_name: string;
   shop_name?: string | null;
+  phone?: string | null;
+  city?: string | null;
+  district?: string | null;
 }
 
 export interface ChatRoom {
@@ -189,8 +192,12 @@ export interface ChatRoom {
   customer_id: number;
   seller_id: number;
   product_id?: number | null;
+  product_title?: LocalizedText | null;
   customer?: ChatParticipant | null;
   seller?: ChatParticipant | null;
+  last_message?: string | null;
+  last_message_at?: string | null;
+  unread_count: number;
   created_at: string;
   updated_at: string;
 }

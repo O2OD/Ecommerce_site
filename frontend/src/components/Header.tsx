@@ -19,6 +19,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { BrandLogo } from "@/components/BrandLogo";
 import { ProductImage } from "@/components/ProductImage";
 import { api } from "@/lib/api";
 import { formatPrice, pickLocalized, t } from "@/lib/i18n";
@@ -279,10 +280,12 @@ export function Header() {
           }}
           className="flex shrink-0 items-center gap-2"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-lg font-black text-white shadow-sm">
-            {brandName[0]?.toUpperCase() || "M"}
-          </div>
-          <span className="hidden text-xl font-extrabold tracking-tight text-[#1F2026] sm:inline">
+          <BrandLogo
+            logoUrl={siteSettings?.extra_links?.logo_url}
+            brandName={brandName}
+            size="sm"
+          />
+          <span className="text-base font-extrabold tracking-tight text-[#18201E] sm:text-xl">
             {brandName}
           </span>
         </Link>

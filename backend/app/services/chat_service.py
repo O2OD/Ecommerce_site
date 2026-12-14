@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import HTTPException, status
@@ -60,7 +61,11 @@ async def get_or_create_chat_room(
     loaded = await db.execute(
         select(ChatRoom)
         .where(ChatRoom.id == room.id)
-        .options(selectinload(ChatRoom.customer), selectinload(ChatRoom.seller))
+        .options(
+            selectinload(ChatRoom.customer),
+            selectinload(ChatRoom.seller),
+            selectinload(ChatRoom.product),
+        )
     )
     return loaded.scalar_one()
 
@@ -94,6 +99,7 @@ async def send_chat_message(
 
     msg = ChatMessage(room_id=room.id, sender_id=sender.id, content=cleaned)
     db.add(msg)
+    room.updated_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(msg)
 

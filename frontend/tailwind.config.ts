@@ -10,15 +10,19 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          DEFAULT: "#7000FF",
-          hover: "#5B00D6",
-          soft: "#F2E8FF",
-          dark: "#4700A6",
+          DEFAULT: "#0F766E",
+          hover: "#115E59",
+          soft: "#E6F4F1",
+          dark: "#134E4A",
+        },
+        accent: {
+          DEFAULT: "#D97706",
+          soft: "#FEF3C7",
         },
         surface: {
           DEFAULT: "#FFFFFF",
-          muted: "#F4F5F5",
-          subtle: "#F8F9FA",
+          muted: "#EFF2F0",
+          subtle: "#F6F7F5",
         },
       },
     },
