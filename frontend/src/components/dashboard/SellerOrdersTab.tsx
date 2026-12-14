@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, MapPin, Phone, Truck } from "lucide-react";
+import { BellRing, MapPin, MessageCircle, Phone, Truck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
@@ -22,7 +22,20 @@ const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
   DELIVERING: "DELIVERED",
 };
 
-export function SellerOrdersTab() {
+const FILTER_OPTIONS = [
+  { value: "ALL", label: "Barchasi" },
+  { value: "NEW", label: "Yangi" },
+  { value: "CONFIRMED", label: "Tasdiqlandi" },
+  { value: "DELIVERING", label: "Yo'lda" },
+  { value: "DELIVERED", label: "Yetkazildi" },
+  { value: "CANCELLED", label: "Bekor qilindi" },
+] as const;
+
+interface SellerOrdersTabProps {
+  onOpenChat?: () => void;
+}
+
+export function SellerOrdersTab({ onOpenChat }: SellerOrdersTabProps) {
   const lang = useAppStore((s) => s.lang);
   const addToast = useAppStore((s) => s.addToast);
 
@@ -82,22 +95,20 @@ export function SellerOrdersTab() {
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {(["ALL", "NEW", "CONFIRMED", "DELIVERING", "DELIVERED", "CANCELLED"] as const).map(
-            (st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setFilter(st)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                  filter === st
-                    ? "bg-brand text-white"
-                    : "border border-gray-200 bg-white text-gray-700 hover:border-brand/40"
-                }`}
-              >
-                {st}
-              </button>
-            )
-          )}
+          {FILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setFilter(opt.value)}
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                filter === opt.value
+                  ? "bg-brand text-white"
+                  : "border border-gray-200 bg-white text-gray-700 hover:border-brand/40"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -158,6 +169,16 @@ export function SellerOrdersTab() {
                         <Phone className="h-3.5 w-3.5" />
                         {order.phone}
                       </a>
+                      {onOpenChat && (
+                        <button
+                          type="button"
+                          onClick={onOpenChat}
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 font-bold text-[#0095F6] hover:bg-blue-100"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          <span>Chat</span>
+                        </button>
+                      )}
                     </div>
 
                     {order.comment && (
@@ -212,7 +233,7 @@ export function SellerOrdersTab() {
                     </div>
                   ))}
                   <div className="flex justify-between border-t border-gray-100 pt-2 text-sm font-extrabold text-[#1F2026]">
-                    <span>Total</span>
+                    <span>Jami:</span>
                     <span>{formatPrice(order.total_amount, lang)}</span>
                   </div>
                 </div>

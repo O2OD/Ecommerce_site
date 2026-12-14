@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Flame,
   Heart,
@@ -11,6 +13,7 @@ import {
   Star,
   Store,
 } from "lucide-react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -127,7 +130,15 @@ export default function ProductDetailPage() {
   const attributeEntries = Object.entries(product.attributes || {});
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
+    <div className="mx-auto max-w-7xl px-4 pb-24 pt-4 sm:py-6 md:pb-8">
+      <Link
+        href="/"
+        className="mb-4 inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#18201E] shadow-sm transition hover:text-brand"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        <span>{t(lang, "home")}</span>
+      </Link>
+
       <div className="grid gap-8 lg:grid-cols-12">
         {/* Left: Image Gallery */}
         <div className="lg:col-span-6">
@@ -274,30 +285,39 @@ export default function ProductDetailPage() {
             {/* Action Buttons */}
             <div className="mt-6 flex flex-wrap gap-3">
               {cartItem ? (
-                <div className="flex h-12 flex-1 items-center justify-between rounded-2xl border border-brand bg-brand-soft px-4">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void updateCartQty(product.id, cartItem.quantity - 1)
-                    }
-                    className="rounded-xl p-1.5 text-brand hover:bg-white"
+                <>
+                  <div className="flex h-12 flex-1 items-center justify-between rounded-2xl border border-brand bg-brand-soft px-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updateCartQty(product.id, cartItem.quantity - 1)
+                      }
+                      className="rounded-xl p-1.5 text-brand hover:bg-white"
+                    >
+                      <Minus className="h-5 w-5" />
+                    </button>
+                    <span className="text-base font-extrabold text-brand">
+                      {cartItem.quantity} {t(lang, "inCart")}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={cartItem.quantity >= product.stock}
+                      onClick={() =>
+                        void updateCartQty(product.id, cartItem.quantity + 1)
+                      }
+                      className="rounded-xl p-1.5 text-brand hover:bg-white disabled:opacity-40"
+                    >
+                      <Plus className="h-5 w-5" />
+                    </button>
+                  </div>
+                  <Link
+                    href="/cart"
+                    className="flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-amber-500 px-5 text-sm font-extrabold text-white shadow-sm transition hover:bg-amber-600"
                   >
-                    <Minus className="h-5 w-5" />
-                  </button>
-                  <span className="text-base font-extrabold text-brand">
-                    {cartItem.quantity} {t(lang, "inCart")}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={cartItem.quantity >= product.stock}
-                    onClick={() =>
-                      void updateCartQty(product.id, cartItem.quantity + 1)
-                    }
-                    className="rounded-xl p-1.5 text-brand hover:bg-white disabled:opacity-40"
-                  >
-                    <Plus className="h-5 w-5" />
-                  </button>
-                </div>
+                    <span>{t(lang, "cart")}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </>
               ) : (
                 <button
                   type="button"
@@ -430,6 +450,40 @@ export default function ProductDetailPage() {
           void loadEligibility();
         }}
       />
+
+      {/* Mobile Sticky Bottom Buy Bar */}
+      <div className="fixed inset-x-0 bottom-16 z-30 flex items-center justify-between gap-3 border-t border-gray-200 bg-white/95 px-4 py-2.5 shadow-lg backdrop-blur md:hidden">
+        <div className="min-w-0">
+          {oldPriceNum && oldPriceNum > priceNum && (
+            <p className="text-[11px] text-[#8B8E99] line-through">
+              {formatPrice(oldPriceNum, lang)}
+            </p>
+          )}
+          <p className="truncate text-base font-extrabold text-[#18201E]">
+            {formatPrice(priceNum, lang)}
+          </p>
+        </div>
+
+        {cartItem ? (
+          <Link
+            href="/cart"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-extrabold text-white shadow-sm"
+          >
+            <span>{cartItem.quantity} {t(lang, "inCart")}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={product.stock <= 0}
+            onClick={() => void addToCart(product.id, 1)}
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-5 text-xs font-extrabold text-white shadow-sm disabled:bg-gray-200 disabled:text-gray-500"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            <span>{product.stock > 0 ? t(lang, "addToCart") : t(lang, "outOfStock")}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }

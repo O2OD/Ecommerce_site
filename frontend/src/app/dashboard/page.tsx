@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { BrandLogo } from "@/components/BrandLogo";
+import { BrandLockup } from "@/components/BrandLogo";
 import { AdminAnalyticsTab } from "@/components/dashboard/AdminAnalyticsTab";
 import { AdminCategoriesTab } from "@/components/dashboard/AdminCategoriesTab";
 import { AdminSellersTab } from "@/components/dashboard/AdminSellersTab";
@@ -184,20 +184,16 @@ export default function DashboardPage() {
       {/* Sidebar */}
       <aside className="w-full shrink-0 border-b border-gray-200 bg-white md:w-64 md:border-b-0 md:border-r">
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <BrandLogo
+          <div className="min-w-0">
+            <BrandLockup
               logoUrl={siteSettings?.extra_links?.logo_url}
               brandName={brandName}
               size="sm"
+              textClassName="text-sm font-extrabold text-[#18201E]"
             />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold text-[#18201E]">
-                {brandName}
-              </p>
-              <p className="truncate text-[11px] font-medium text-[#7E818C]">
-                {user.full_name} • {user.phone}
-              </p>
-            </div>
+            <p className="mt-1 truncate text-[11px] font-medium text-[#7E818C]">
+              {user.full_name} • {user.phone}
+            </p>
           </div>
         </div>
 
@@ -267,7 +263,64 @@ export default function DashboardPage() {
           </button>
         </div>
 
-        {activeTab === "orders" && <SellerOrdersTab />}
+        {/* Quick Status Cards */}
+        {activeTab !== "chat" && (
+          <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => setActiveTab("orders")}
+              className={`rounded-2xl border p-3.5 text-left transition ${
+                activeTab === "orders"
+                  ? "border-brand bg-brand-soft/60"
+                  : "border-gray-100 bg-white hover:border-brand/40"
+              }`}
+            >
+              <p className="text-[11px] font-semibold text-[#7E818C]">
+                Yangi buyurtmalar
+              </p>
+              <p className="mt-1 text-xl font-extrabold text-[#18201E]">
+                {newOrdersCount}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("chat")}
+              className="rounded-2xl border border-gray-100 bg-white p-3.5 text-left transition hover:border-[#0095F6]/50"
+            >
+              <p className="text-[11px] font-semibold text-[#7E818C]">
+                O&apos;qilmagan xabarlar
+              </p>
+              <p className="mt-1 flex items-center gap-2 text-xl font-extrabold text-[#18201E]">
+                <span>{unreadChatCount}</span>
+                {unreadChatCount > 0 && (
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#0095F6]" />
+                )}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("products")}
+              className={`col-span-2 rounded-2xl border p-3.5 text-left transition sm:col-span-1 ${
+                activeTab === "products"
+                  ? "border-brand bg-brand-soft/60"
+                  : "border-gray-100 bg-white hover:border-brand/40"
+              }`}
+            >
+              <p className="text-[11px] font-semibold text-[#7E818C]">
+                Tezkor o&apos;tish
+              </p>
+              <p className="mt-1 text-sm font-extrabold text-brand">
+                Mahsulotlarni boshqarish →
+              </p>
+            </button>
+          </div>
+        )}
+
+        {activeTab === "orders" && (
+          <SellerOrdersTab onOpenChat={() => setActiveTab("chat")} />
+        )}
         {activeTab === "products" && <SellerProductsTab />}
         {activeTab === "categories" && (
           <AdminCategoriesTab canManageExisting={isSuperAdmin} />

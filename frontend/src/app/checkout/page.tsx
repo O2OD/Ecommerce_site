@@ -161,17 +161,39 @@ export default function CheckoutPage() {
             <label className="mb-1.5 block text-xs font-bold text-gray-700">
               {t(lang, "district")}
             </label>
-            <select
-              value={district}
-              onChange={(e) => setDistrict(e.target.value)}
-              className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-sm outline-none focus:border-brand"
-            >
-              {activeCityObj.districts.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
+            {activeCityObj.districts.length <= 16 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {activeCityObj.districts.map((d) => {
+                  const selected = district === d;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setDistrict(d)}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        selected
+                          ? "border-brand bg-brand-soft text-brand"
+                          : "border-gray-200 bg-white text-[#18201E] hover:border-brand/40"
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <select
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+                className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-sm outline-none focus:border-brand"
+              >
+                {activeCityObj.districts.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div>
@@ -204,6 +226,11 @@ export default function CheckoutPage() {
           <p className="rounded-xl bg-brand-soft/60 p-3 text-xs text-brand-dark">
             {t(lang, "checkoutNote")}
           </p>
+
+          <div className="flex items-center justify-between rounded-xl bg-surface-subtle px-4 py-3 text-sm font-extrabold text-[#18201E] md:hidden">
+            <span>{t(lang, "totalPrice")}</span>
+            <span className="text-brand">{formatPrice(cart?.total_amount ?? 0, lang)}</span>
+          </div>
 
           <button
             type="submit"

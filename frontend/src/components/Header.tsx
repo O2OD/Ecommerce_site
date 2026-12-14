@@ -19,7 +19,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { BrandLogo } from "@/components/BrandLogo";
+import { BrandLockup } from "@/components/BrandLogo";
 import { ProductImage } from "@/components/ProductImage";
 import { api } from "@/lib/api";
 import { formatPrice, pickLocalized, t } from "@/lib/i18n";
@@ -46,6 +46,7 @@ export function Header() {
   const setSearchQuery = useAppStore((s) => s.setSearchQuery);
 
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [mobileCatalogOpen, setMobileCatalogOpen] = useState(false);
   const [hoveredCatId, setHoveredCatId] = useState<number | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -214,26 +215,27 @@ export function Header() {
             {/* Language Switcher */}
             <div className="flex items-center gap-1 rounded-lg bg-white p-0.5 shadow-sm">
               <Globe className="ml-1.5 h-3.5 w-3.5 text-brand" />
-              {(
+              {
                 [
-                  { code: "uz", label: "O'zbekcha" },
-                  { code: "ru", label: "Русский" },
-                  { code: "en", label: "English" },
-                ] as { code: Lang; label: string }[]
-              ).map((item) => (
-                <button
-                  key={item.code}
-                  type="button"
-                  onClick={() => setLang(item.code)}
-                  className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
-                    lang === item.code
-                      ? "bg-brand text-white"
-                      : "text-gray-600 hover:bg-gray-100"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+                  { code: "uz", label: "O'zbekcha", shortLabel: "UZ" },
+                  { code: "ru", label: "Русский", shortLabel: "RU" },
+                  { code: "en", label: "English", shortLabel: "EN" },
+                ].map((item) => (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => setLang(item.code as Lang)}
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                      lang === item.code
+                        ? "bg-brand text-white"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                  >
+                    <span className="sm:hidden">{item.shortLabel}</span>
+                    <span className="hidden sm:inline">{item.label}</span>
+                  </button>
+                ))
+              }
             </div>
           </div>
         </div>
@@ -248,18 +250,33 @@ export function Header() {
             setSearchTerm("");
             setSearchQuery("");
             setSearchDropdownOpen(false);
+            setMobileCatalogOpen(false);
           }}
-          className="flex shrink-0 items-center gap-2"
+          className="flex shrink-0 items-center"
         >
-          <BrandLogo
+          <BrandLockup
             logoUrl={siteSettings?.extra_links?.logo_url}
             brandName={brandName}
             size="sm"
           />
-          <span className="text-base font-extrabold tracking-tight text-[#18201E] sm:text-xl">
-            {brandName}
-          </span>
         </Link>
+
+        {/* Mobile Quick Katalog Trigger */}
+        {categories.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setMobileCatalogOpen((v) => !v)}
+            aria-expanded={mobileCatalogOpen}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-soft px-3 text-xs font-bold text-brand transition hover:bg-brand hover:text-white md:hidden"
+          >
+            {mobileCatalogOpen ? (
+              <X className="h-3.5 w-3.5" />
+            ) : (
+              <LayoutGrid className="h-3.5 w-3.5" />
+            )}
+            <span>{t(lang, "catalog")}</span>
+          </button>
+        )}
 
         {/* Mega-Menu Katalog Button */}
         <div
@@ -623,6 +640,37 @@ export function Header() {
           </Link>
         </div>
       </div>
+
+      {/* Mobile Categories Quick Drawer */}
+      {mobileCatalogOpen && categories.length > 0 && (
+        <div className="border-t border-gray-100 bg-white px-4 py-3 md:hidden">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileCatalogOpen(false);
+                router.push("/");
+              }}
+              className="rounded-xl bg-brand-soft px-3 py-1.5 text-xs font-bold text-brand"
+            >
+              {t(lang, "allCategories")}
+            </button>
+            {categories.flatMap((c) => [c, ...c.children]).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  setMobileCatalogOpen(false);
+                  router.push(`/?category_id=${cat.id}`);
+                }}
+                className="rounded-xl border border-gray-200 bg-surface-subtle px-3 py-1.5 text-xs font-semibold text-[#18201E] hover:border-brand hover:text-brand"
+              >
+                {pickLocalized(cat.name, lang)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

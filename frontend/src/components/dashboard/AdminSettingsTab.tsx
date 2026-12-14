@@ -4,7 +4,7 @@ import { ChevronDown, Globe, ImagePlus, MapPin, Save, Share2, Trash2 } from "luc
 import { useEffect, useState } from "react";
 
 import { AccountProfileCard } from "@/components/AccountProfileCard";
-import { BrandLogo } from "@/components/BrandLogo";
+import { BrandLockup } from "@/components/BrandLogo";
 import { api } from "@/lib/api";
 import { SiteSettings } from "@/lib/types";
 import { DEFAULT_ACTIVE_REGIONS, UZBEKISTAN_CITIES } from "@/lib/uzbekistan";
@@ -163,11 +163,11 @@ export function AdminSettingsTab() {
 
         {/* Custom Logo Uploader */}
         <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-surface-subtle p-4">
-          <BrandLogo logoUrl={logoUrl || null} brandName={brandName} size="md" />
+          <BrandLockup logoUrl={logoUrl || null} brandName={brandName} size="md" />
           <div className="flex-1">
             <p className="text-xs font-bold text-[#18201E]">Sayt logotipi</p>
             <p className="text-[11px] text-[#7E818C]">
-              O&apos;zingizning rasm/logotipingizni yuklashingiz yoki standart Qurt ikonasini qoldirishingiz mumkin.
+              Hozircha standart MYQURT logotipi yoqilgan. Istasangiz bu yerdan boshqa rasm yuklashingiz mumkin.
             </p>
           </div>
           <div className="flex items-center gap-2">

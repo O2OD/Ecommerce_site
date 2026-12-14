@@ -83,25 +83,25 @@ function HomeStorefrontContent() {
   const flatCategories = categories.flatMap((root) => [root, ...root.children]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-5">
+    <div className="mx-auto max-w-7xl px-4 py-4 sm:py-6">
       {/* Hero Banner */}
       {!effectiveSearch && !categoryIdParam && (
-        <section className="relative mb-7 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F766E] via-[#0D9488] to-[#134E4A] p-6 text-white shadow-lg sm:p-10">
-          <div className="relative z-10 grid items-center gap-6 lg:grid-cols-12">
+        <section className="relative mb-5 overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F766E] via-[#0D9488] to-[#134E4A] p-4 text-white shadow-lg sm:mb-7 sm:rounded-3xl sm:p-9">
+          <div className="relative z-10 grid items-center gap-5 lg:grid-cols-12">
             <div className="lg:col-span-8">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold backdrop-blur sm:text-xs">
                 <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                 {siteSettings?.extra_links?.hero_badge?.trim() || t(lang, "heroBadge")}
               </span>
-              <h1 className="mt-3 text-2xl font-extrabold leading-tight sm:text-4xl">
+              <h1 className="mt-2.5 text-xl font-extrabold leading-snug sm:mt-3 sm:text-4xl">
                 {siteSettings?.extra_links?.hero_title?.trim() || t(lang, "heroTitle")}
               </h1>
-              <p className="mt-2.5 max-w-xl text-sm text-white/85 sm:text-base">
+              <p className="mt-1.5 max-w-xl text-xs text-white/85 sm:mt-2.5 sm:text-base">
                 {siteSettings?.extra_links?.hero_subtitle?.trim() || t(lang, "heroSubtitle")}
               </p>
               <a
                 href="#catalog-grid"
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-extrabold text-[#134E4A] shadow-md transition hover:bg-amber-300"
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-[#134E4A] shadow-md transition hover:bg-amber-300 sm:mt-5 sm:px-5 sm:py-2.5 sm:text-sm"
               >
                 <span>{t(lang, "heroCta")}</span>
                 <ArrowRight className="h-4 w-4" />

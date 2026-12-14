@@ -32,10 +32,14 @@ export function SellerProductsTab() {
   const user = useAppStore((s) => s.user);
   const lang = useAppStore((s) => s.lang);
   const addToast = useAppStore((s) => s.addToast);
+  const fetchPublicData = useAppStore((s) => s.fetchPublicData);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<FlatCategory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [quickCatOpen, setQuickCatOpen] = useState(false);
+  const [quickCatName, setQuickCatName] = useState("");
+  const [creatingCat, setCreatingCat] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -78,6 +82,39 @@ export function SellerProductsTab() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const handleQuickCreateCategory = async () => {
+    const cleaned = quickCatName.trim();
+    if (!cleaned || creatingCat) return;
+    setCreatingCat(true);
+    setError(null);
+    try {
+      const slugBase =
+        cleaned
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "") || "turkum";
+      const res = await api.post<FlatCategory>("/categories", {
+        parent_id: null,
+        name: { uz: cleaned, ru: cleaned, en: cleaned },
+        slug: `${slugBase}-${Date.now().toString(36).slice(-4)}`,
+        icon: "tag",
+        sort_order: categories.length + 1,
+        is_active: true,
+      });
+      await loadData();
+      await fetchPublicData();
+      setCategoryId(String(res.data.id));
+      setQuickCatName("");
+      setQuickCatOpen(false);
+      addToast({ title: "Kategoriya qo'shildi", message: cleaned });
+    } catch (err: unknown) {
+      const maybeErr = err as { response?: { data?: { detail?: string } } };
+      setError(maybeErr.response?.data?.detail || "Kategoriya yaratib bo'lmadi");
+    } finally {
+      setCreatingCat(false);
+    }
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -466,15 +503,52 @@ export function SellerProductsTab() {
 
               {/* Category */}
               <div>
-                <label className="mb-1 block text-xs font-bold text-gray-700">
-                  Kategoriya
-                </label>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="block text-xs font-bold text-gray-700">
+                    Kategoriya
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setQuickCatOpen((v) => !v)}
+                    className="text-[11px] font-bold text-brand hover:underline"
+                  >
+                    {quickCatOpen ? "Yopish" : "+ Yangi kategoriya"}
+                  </button>
+                </div>
+                {(quickCatOpen || categories.length === 0) && (
+                  <div className="mb-2 flex gap-2 rounded-xl border border-brand/25 bg-brand-soft/40 p-2">
+                    <input
+                      type="text"
+                      value={quickCatName}
+                      onChange={(e) => setQuickCatName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleQuickCreateCategory();
+                        }
+                      }}
+                      placeholder="Masalan: Oq qurtlar"
+                      className="h-9 flex-1 rounded-lg border border-gray-200 bg-white px-2.5 text-xs outline-none focus:border-brand"
+                    />
+                    <button
+                      type="button"
+                      disabled={creatingCat || !quickCatName.trim()}
+                      onClick={() => void handleQuickCreateCategory()}
+                      className="h-9 rounded-lg bg-brand px-3 text-xs font-bold text-white hover:bg-brand-hover disabled:opacity-50"
+                    >
+                      {creatingCat ? "..." : "Qo'shish"}
+                    </button>
+                  </div>
+                )}
                 <select
                   required
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
                   className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-brand"
                 >
+                  {categories.length === 0 && (
+                    <option value="">Avval kategoriya qo&apos;shing...</option>
+                  )}
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name.uz}

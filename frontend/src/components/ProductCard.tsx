@@ -124,20 +124,27 @@ export function ProductCard({ product }: ProductCardProps) {
             </h3>
           </Link>
 
-          {/* Rating & Reviews */}
-          <div className="mt-1.5 flex items-center gap-1 text-xs text-[#7E818C]">
-            {product.reviews_count > 0 ? (
-              <>
-                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                <span className="font-semibold text-[#1F2026]">
-                  {product.rating_avg.toFixed(1)}
-                </span>
-                <span>
-                  ({product.reviews_count} {t(lang, "reviews")})
-                </span>
-              </>
-            ) : (
-              <span>{t(lang, "noRating")}</span>
+          {/* Rating & Social Proof */}
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-xs text-[#7E818C]">
+            <div className="flex items-center gap-1">
+              {product.reviews_count > 0 ? (
+                <>
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  <span className="font-semibold text-[#1F2026]">
+                    {product.rating_avg.toFixed(1)}
+                  </span>
+                  <span>
+                    ({product.reviews_count})
+                  </span>
+                </>
+              ) : (
+                <span>{t(lang, "noRating")}</span>
+              )}
+            </div>
+            {product.sold_count > 0 && (
+              <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                {product.sold_count} ta sotilgan
+              </span>
             )}
           </div>
         </div>

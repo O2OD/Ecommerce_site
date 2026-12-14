@@ -3,7 +3,7 @@
 import { Phone, Send } from "lucide-react";
 import Link from "next/link";
 
-import { BrandLogo } from "@/components/BrandLogo";
+import { BrandLockup } from "@/components/BrandLogo";
 import { pickLocalized, t } from "@/lib/i18n";
 import { useAppStore } from "@/store/useAppStore";
 
@@ -22,16 +22,12 @@ export function Footer() {
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-10 sm:grid-cols-2 md:grid-cols-4">
         {/* Brand */}
         <div>
-          <div className="flex items-center gap-2.5">
-            <BrandLogo
-              logoUrl={siteSettings?.extra_links?.logo_url}
-              brandName={brandName}
-              size="sm"
-            />
-            <span className="text-xl font-extrabold text-[#18201E]">
-              {brandName}
-            </span>
-          </div>
+          <BrandLockup
+            logoUrl={siteSettings?.extra_links?.logo_url}
+            brandName={brandName}
+            size="sm"
+            textClassName="text-xl font-extrabold text-[#18201E]"
+          />
           <p className="mt-3 text-xs leading-relaxed text-[#7E818C]">
             {heroSubtitle}
           </p>
