@@ -11,6 +11,7 @@ from app.models.user import User, UserRole
 from app.schemas.common import normalize_uz_phone
 
 
+
 async def seed_database(db: AsyncSession) -> None:
     """Idempotently seed ONLY the initial SuperAdmin (from .env) and default SiteSettings.
 
